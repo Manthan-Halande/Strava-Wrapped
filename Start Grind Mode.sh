@@ -9,9 +9,5 @@ if ! command -v node >/dev/null 2>&1; then
     exit 1
   fi
 fi
-printf 'YOUR GRIND MODE\n1. Use on this computer only\n2. Use on this computer and a phone on the same Wi-Fi\nChoose 1 or 2: '
-read -r grind_mode
-case "$grind_mode" in
-  2) node scripts/launch.cjs phone ;;
-  *) node scripts/launch.cjs start ;;
-esac
+printf 'YOUR GRIND MODE\n'
+exec node scripts/launch.cjs start

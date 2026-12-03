@@ -8,6 +8,4 @@ For strength parser changes, include a sanitized format fixture and a test. Do n
 
 Before submitting, run `npm test`, `npm run typecheck`, and `npm run build`. Describe the user-visible result and validation in your pull request.
 
-Phone mode is a private, single-library local service. Preserve the pairing requirement on every data API and the studio page. Never expose pairing tokens in request logs, diagnostic output, status responses, source, or build output. The launcher deliberately displays the private pairing link to the local owner; automated tests suppress it with GRIND_QUIET=1. Phone-link tokens belong only in URL fragments and HttpOnly cookies. Test custom cards without `crypto.randomUUID`, because HTTP Wi-Fi origins may not expose it.
-
-Use the isolated phone integration configuration for authentication changes. Keep the detailed beginner guide and in-app Help & phone text aligned with the actual launcher and import behaviour.
+Preserve desktop-only access: the launcher must bind to 127.0.0.1, and the request proxy must reject non-loopback hosts. Keep the beginner guide aligned with the actual launcher and archive import behaviour.

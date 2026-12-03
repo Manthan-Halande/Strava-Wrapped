@@ -3,11 +3,7 @@ import type { NextRequest } from "next/server";
 export function localOrigin(request: NextRequest) {
   const host = request.headers.get("host") || request.nextUrl.host;
   const match = host.match(/^([a-zA-Z0-9.-]+)(?::(\d{1,5}))?$/);
-  const allowed = [
-    "localhost",
-    "127.0.0.1",
-    ...(process.env.GRIND_ALLOWED_HOSTS || "").split(",").filter(Boolean),
-  ];
+  const allowed = ["localhost", "127.0.0.1"];
   if (!match || !allowed.includes(match[1]))
     throw new Error("This address is not enabled for Your Grind Mode.");
   return new URL(`${request.nextUrl.protocol}//${host}`).origin;

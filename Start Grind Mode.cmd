@@ -7,8 +7,5 @@ if errorlevel 1 (
   exit /b 1
 )
 echo YOUR GRIND MODE
-echo 1. Use on this PC only
-echo 2. Use on this PC and a phone on the same Wi-Fi
-choice /c 12 /n /m "Choose 1 or 2: "
-if errorlevel 2 (node scripts\launch.cjs phone) else (node scripts\launch.cjs start)
+node scripts\launch.cjs start
 pause

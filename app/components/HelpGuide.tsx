@@ -1,17 +1,6 @@
 "use client";
-import { useEffect, useState } from "react";
-import { X, Monitor, Smartphone, Download, ShieldCheck } from "lucide-react";
+import { X, Monitor, Download, ShieldCheck } from "lucide-react";
 export default function HelpGuide({ onClose }: { onClose: () => void }) {
-  const [access, setAccess] = useState<{
-    phoneMode: boolean;
-    links?: { url: string; qr: string }[];
-  } | null>(null);
-  useEffect(() => {
-    fetch("/api/device-access")
-      .then((r) => (r.ok ? r.json() : null))
-      .then(setAccess)
-      .catch(() => {});
-  }, []);
   return (
     <div
       className="modal-backdrop"
@@ -77,83 +66,13 @@ export default function HelpGuide({ onClose }: { onClose: () => void }) {
               <b>Start Grind Mode.sh</b> in a terminal.
             </li>
             <li>
-              Choose <b>1</b> for this computer, or <b>2</b> to also use a
-              phone. The launcher prepares the app and opens your browser. Keep
-              its terminal window open.
+              The launcher prepares the app and opens your browser on this
+              computer. Keep its terminal window open.
             </li>
           </ol>
           <p className="help-tip">
             Already running? Just reopen the browser address. Closing the
             terminal or putting the computer to sleep stops access.
-          </p>
-        </details>
-        <details open>
-          <summary>
-            <Smartphone size={18} />
-            Use on a phone
-          </summary>
-          {access?.phoneMode && access.links?.length ? (
-            <div className="phone-pairing">
-              <p>
-                Connect your phone to the same trusted Wi-Fi as this computer.
-                Scan this QR code with the phone camera and open the link.
-              </p>
-              <img
-                src={access.links[0].qr}
-                alt="Scan to pair your phone with Your Grind Mode"
-                width={260}
-                height={260}
-              />
-              <label>
-                Or send this private pairing link to your own phone:
-                <input
-                  aria-label="Phone pairing link"
-                  readOnly
-                  value={access.links[0].url}
-                  onFocus={(event) => event.currentTarget.select()}
-                />
-              </label>
-              {access.links.length > 1 && (
-                <details>
-                  <summary>Other network addresses</summary>
-                  {access.links.slice(1).map((link) => (
-                    <a key={link.url} href={link.url}>
-                      {link.url.split("/pair")[0]}
-                    </a>
-                  ))}
-                </details>
-              )}
-              <p className="help-tip">
-                <ShieldCheck size={14} />
-                Only pair your own devices. They share this computer’s imported
-                library. Restart Phone mode to invalidate old pairing links.
-              </p>
-            </div>
-          ) : (
-            <ol>
-              <li>
-                Stop the running app with <b>Ctrl+C</b> in its terminal.
-              </li>
-              <li>
-                Reopen the Start Grind Mode launcher and choose <b>2</b>. Or run{" "}
-                <code>npm run phone</code> from the project folder.
-              </li>
-              <li>
-                The computer’s browser opens. Open <b>Help & phone</b> here and
-                scan the QR code with your phone.
-              </li>
-              <li>
-                Keep both devices on the same home Wi-Fi. The computer must stay
-                on. Do not use <b>localhost</b> on the phone; it refers to the
-                phone itself.
-              </li>
-            </ol>
-          )}
-          <p className="help-tip">
-            Phone mode is for trusted home Wi-Fi and uses HTTP, without
-            transport encryption. It is not a public hosted service or a
-            standalone phone app. A firewall or guest Wi-Fi may block the
-            connection.
           </p>
         </details>
         <details open>
@@ -183,9 +102,9 @@ export default function HelpGuide({ onClose }: { onClose: () => void }) {
               <b>ZIP file</b>. It may take a few hours to arrive.
             </li>
             <li>
-              Look in your computer’s Downloads folder, or the Files/Downloads
-              app on your phone. <b>Leave this Strava ZIP zipped.</b> Unlike the
-              app ZIP, this file should not be extracted.
+              Look in your computer’s Downloads folder.{" "}
+              <b>Leave this Strava ZIP zipped.</b> Unlike the app ZIP, this file
+              should not be extracted.
             </li>
           </ol>
         </details>
@@ -213,15 +132,15 @@ export default function HelpGuide({ onClose }: { onClose: () => void }) {
             </li>
             <li>
               <b>Download this card</b> saves one PNG. <b>Export story deck</b>{" "}
-              saves a ZIP containing your selected PNGs. On a phone, start with
-              individual cards; find them in Downloads/Files and save to Photos
-              or Gallery before choosing them in Instagram Stories.
+              saves a ZIP containing your selected PNGs. Find the downloaded
+              files in your computer’s Downloads folder. Extract the exported
+              deck ZIP to get its images, then transfer them to the device you
+              use for Instagram Stories.
             </li>
           </ol>
           <p className="help-tip">
-            Archives stay on the computer running the app. Cards and preferences
-            belong to each browser, so your phone and PC can have different
-            drafts. A new archive replaces the shared activity library.
+            Archives stay on this computer. Cards and preferences are saved in
+            this browser. A new archive replaces the activity library.
           </p>
         </details>
       </section>

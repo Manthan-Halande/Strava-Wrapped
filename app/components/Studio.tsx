@@ -518,10 +518,10 @@ export default function Studio() {
             <button
               className="help-button"
               onClick={() => setHelpOpen(true)}
-              aria-label="Help & phone"
+              aria-label="Help & setup"
             >
               <HelpCircle size={16} />
-              <span>Help & phone</span>
+              <span>Help & setup</span>
             </button>
             <span className="private-label">
               <LockKeyhole size={13} /> Local & private
@@ -1010,7 +1010,7 @@ export default function Studio() {
               <ol>
                 <li>
                   Find the ZIP downloaded from Strava’s email in{" "}
-                  <b>Downloads</b> (or <b>Files</b> on your phone).
+                  <b>Downloads</b> on your computer.
                 </li>
                 <li>
                   Enter your name, check your time zone, and choose that ZIP

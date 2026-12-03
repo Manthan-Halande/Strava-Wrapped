@@ -107,6 +107,16 @@ test("connection guide and local API validation", async ({ page, request }) => {
   await expect(page.getByRole("dialog")).not.toBeVisible();
   const status = await request.get("/api/status");
   expect(status.ok()).toBe(true);
+  for (const path of ["/pair", "/api/pair", "/api/device-access"])
+    expect((await request.get(path)).status()).toBe(404);
+  expect(
+    (
+      await request.get("/api/status", {
+        headers: { host: "192.168.1.22:3001" },
+      })
+    ).status(),
+  ).toBe(403);
+
   const data = await status.json();
   expect(data).not.toHaveProperty("access_token");
   expect((await request.get("/api/activities?year=abc")).status()).toBe(400);
@@ -413,11 +423,11 @@ test("custom cards have no app limit and all saved definitions survive reload", 
   await page.getByRole("button", { name: "Custom", exact: true }).click();
   await expect(page.locator(".card-tile")).toHaveCount(11);
 });
-test("beginner guide explains PC launch, phone access and the two different ZIP files", async ({
+test("beginner guide explains desktop launch and the two different ZIP files", async ({
   page,
 }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Help & phone", exact: true }).click();
+  await page.getByRole("button", { name: "Help & setup", exact: true }).click();
   await expect(page.locator(".help-modal")).toBeVisible();
   await expect(page.locator(".help-modal")).toContainText(
     "Start Grind Mode.cmd",
@@ -425,8 +435,8 @@ test("beginner guide explains PC launch, phone access and the two different ZIP 
   await expect(page.locator(".help-modal")).toContainText(
     "Leave this Strava ZIP zipped",
   );
-  await expect(page.locator(".help-modal")).toContainText("npm run phone");
-  await expect(page.locator(".help-modal")).toContainText("Downloads/Files");
+  await expect(page.locator(".help-modal")).not.toContainText("QR");
+  await expect(page.locator(".help-modal")).toContainText("Downloads folder");
   await page.locator(".help-modal summary").last().focus();
   await page.keyboard.press("Tab");
   await expect(

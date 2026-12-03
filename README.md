@@ -4,7 +4,7 @@ Your training, wrapped. A local, open-source studio that turns a Strava account 
 
 ## Start here — no coding required
 
-Read the [step-by-step PC and phone guide](START_HERE.md). It explains app installation, Strava's free download, where to find the ZIP, how to import it, and how to save your story images.
+Read the [step-by-step desktop guide](START_HERE.md). It explains app installation, Strava's free download, where to find the ZIP, how to import it, and how to save your story images.
 
 1. Install [Node.js LTS](https://nodejs.org/en/download), version **22.16 or newer**.
 2. Use **Code → Download ZIP** on this repository, then extract the **app ZIP** into a folder.
@@ -16,26 +16,19 @@ Read the [step-by-step PC and phone guide](START_HERE.md). It explains app insta
 | macOS    | `Start Grind Mode.command`                              |
 | Linux    | Run `sh "Start Grind Mode.sh"` from the project folder. |
 
-Choose **1** for this computer or **2** for computer + phone. The launcher installs dependencies on the first run, prepares the app, and opens the browser. Keep its terminal window open. If a Mac/Linux launcher cannot be opened, use the Linux shell command from the extracted folder.
+The launcher installs dependencies on the first run, prepares the app, and opens the browser on this computer. Keep its terminal window open. If a Mac/Linux launcher cannot be opened, use the Linux shell command from the extracted folder.
 
 For existing terminal users:
 
 ```sh
 cd Strava-Wrapped
 npm start       # prepares and opens the production app
-npm run phone   # adds paired same-Wi-Fi phone access
 npm run dev     # developer mode, PC only
 ```
 
-## Phones and PCs
+## Desktop only
 
-| Use                            | How it works                                                                                                            |
-| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------- |
-| PC / Mac / Linux               | The app runs locally on that computer and opens in its browser.                                                         |
-| Phone                          | Start Phone mode on the computer, connect both devices to the same trusted Wi-Fi, then scan the QR in **Help & phone**. |
-| Phone with no computer running | Not supported by this local release. It is not a hosted website or native phone app.                                    |
-
-In Phone mode, library pages and APIs require a paired device. Links change when Phone mode restarts. Pair only your own devices: all paired devices share one imported activity library and can replace/delete it. Draft cards and preferences remain separate in each browser. HTTP Wi-Fi traffic is not encrypted; use trusted home Wi-Fi and do not expose this single-user server to the public internet.
+Your Grind Mode runs on the Windows, macOS, or Linux computer where it is installed. Open it in that computer's browser at **http://127.0.0.1:3000**. The launcher binds to loopback; network devices cannot use it. Keep the launcher window open while working.
 
 ## Import your Strava archive
 
@@ -104,7 +97,7 @@ Volume is recorded load × reps. Unsupported text, bodyweight and assisted movem
 - Longest run/ride uses distance. Longest activity uses elapsed time. Training hours and monthly comparisons use moving time. Missing moving time contributes zero and is reported; elapsed time is not silently substituted.
 - Active-day streaks count distinct consecutive dates in the selected import time zone.
 - Routes are simplified to at most 1,800 points. Optional trimming removes all points within 300m of either endpoint, including later passes. It is a sharing aid, not a guarantee of location anonymity; hide routes when needed.
-- PC-only mode binds to loopback. Phone mode binds to the local network and requires pairing for the studio and data APIs. Only explicitly enabled local addresses are accepted.
+- The launcher binds to loopback and only localhost/127.0.0.1 requests are accepted. There is no network-access mode.
 - Local activity data is protected by filesystem permissions, not encrypted at rest. `.data/`, ZIPs, CSVs, FIT/GPX/TCX files, and `.env*` are excluded from Git. Never commit personal exports.
 - The former Strava API connection endpoints and credential form have been removed. A successful archive import removes old API settings from the local database. No subscription is needed for this workflow.
 
@@ -121,7 +114,7 @@ Browser: local ZIP / CSV file picker + import progress
                     └── Shared React/SVG cards → local PNG / ZIP export
 ```
 
-`scripts/launch.cjs` checks Node, prepares dependencies, and starts PC/Phone mode. `proxy.ts` protects Phone mode with a pairing cookie. `lib/archive-csv.ts` normalizes CSV data. `lib/archive-routes.ts` reads routes. `lib/archive.ts` matches ZIP entries and creates the import report. `lib/stats.ts` computes card content independently of rendering. `lib/strength.ts` parses descriptions. `app/components/Card.tsx` renders fixed-size cards and `CardPreview.tsx` fits them to the viewport.
+`scripts/launch.cjs` checks Node, prepares dependencies, and starts the local desktop app. `proxy.ts` rejects non-loopback hosts. `lib/archive-csv.ts` normalizes CSV data. `lib/archive-routes.ts` reads routes. `lib/archive.ts` matches ZIP entries and creates the import report. `lib/stats.ts` computes card content independently of rendering. `lib/strength.ts` parses descriptions. `app/components/Card.tsx` renders fixed-size cards and `CardPreview.tsx` fits them to the viewport.
 
 ## Development
 
@@ -158,4 +151,4 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). MIT licensed. This independent project i
 
 ## Release validation
 
-Node 22.16+ runtime checks, CSV/ZIP/GPX/TCX/FIT imports, record selection, unlimited custom-card persistence, PNG/ZIP export, and Chromium/Firefox desktop/mobile-sized flows have automated coverage. Paired Phone mode has a separate integration suite in `tests/phone/` using synthetic credentials and a separate data directory. Physical phones and native Windows/macOS launcher interaction require on-device verification. Docker is an optional PC-only packaging path; it is not the QR Phone mode launcher.
+Node 22.16+ runtime checks, CSV/ZIP/GPX/TCX/FIT imports, record selection, unlimited custom-card persistence, PNG/ZIP export, desktop/narrow-window layouts, and the beginner guide have automated coverage in Chromium and Firefox. Access-control tests reject non-loopback hosts and cross-origin writes. Native Windows/macOS launcher interaction and Docker require on-device verification.

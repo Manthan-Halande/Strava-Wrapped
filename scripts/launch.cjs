@@ -10,33 +10,6 @@ function supportedVersion(version) {
   var parts = version.replace(/^v/, "").split(".").map(Number);
   return parts[0] > 22 || (parts[0] === 22 && parts[1] >= 16);
 }
-function phoneAddresses(interfaces) {
-  var addresses = [];
-  Object.keys(interfaces).forEach(function (name) {
-    if (/^(docker|veth|br-|virbr)/i.test(name)) return;
-    (interfaces[name] || []).forEach(function (item) {
-      var ip = item.address;
-      if (
-        !item.internal &&
-        (item.family === "IPv4" || item.family === 4) &&
-        (/^10\./.test(ip) ||
-          /^192\.168\./.test(ip) ||
-          /^172\.(1[6-9]|2\d|3[01])\./.test(ip))
-      )
-        addresses.push(ip);
-    });
-  });
-  return addresses
-    .filter(function (ip, index) {
-      return addresses.indexOf(ip) === index;
-    })
-    .sort(function (a, b) {
-      var score = function (ip) {
-        return /^192\.168\./.test(ip) ? 0 : /^10\./.test(ip) ? 1 : 2;
-      };
-      return score(a) - score(b);
-    });
-}
 function run() {
   process.chdir(root);
   if (!supportedVersion(process.version)) {
@@ -82,8 +55,8 @@ function run() {
     console.log("Your Grind Mode: Node " + process.version + " is ready.");
     return;
   }
-  if (["start", "phone", "dev", "build"].indexOf(mode) < 0) {
-    console.error("Use start, phone, dev, or build.");
+  if (["start", "dev", "build"].indexOf(mode) < 0) {
+    console.error("Use start, dev, or build.");
     process.exit(1);
   }
   function execute(command, args) {
@@ -138,41 +111,17 @@ function run() {
     console.error("Choose a port from 1 to 65535.");
     process.exit(1);
   }
-  var lan = mode === "phone";
-  var addresses = lan ? phoneAddresses(os.networkInterfaces()) : [];
-  if (lan && !addresses.length) {
-    console.error(
-      "No home-network address found. Connect the computer to your home Wi-Fi and try again.",
-    );
-    process.exit(1);
-  }
-  // A fresh token is issued on each Phone mode launch. It is never stored in source or build output.
-  process.env.GRIND_LAN_TOKEN = lan
-    ? crypto.randomBytes(24).toString("hex")
-    : "";
-  process.env.GRIND_ALLOWED_HOSTS = ["localhost", "127.0.0.1"]
-    .concat(addresses)
-    .join(",");
-  process.env.GRIND_PHONE_ADDRESSES = addresses.join(",");
-  var url =
-    "http://localhost:" +
-    port +
-    (lan ? "/pair#" + process.env.GRIND_LAN_TOKEN : "");
+  var url = "http://127.0.0.1:" + port;
   console.log("\nYour Grind Mode is starting. Keep this window open.");
-  if (process.env.GRIND_QUIET !== "1") {
+  if (process.env.GRIND_QUIET !== "1")
     console.log("Open on this computer: " + url);
-    if (lan)
-      console.log(
-        "On the computer, open Help & phone and scan the pairing QR code with your phone. Both devices must use the same trusted Wi-Fi.",
-      );
-  }
   var child = cp.spawn(
     process.execPath,
     [
       next,
       mode === "dev" ? "dev" : "start",
       "--hostname",
-      lan ? "0.0.0.0" : "127.0.0.1",
+      "127.0.0.1",
       "--port",
       port,
     ],
@@ -198,7 +147,7 @@ function run() {
         return;
       }
       var request = http.get(
-        "http://127.0.0.1:" + port + "/pair",
+        "http://127.0.0.1:" + port + "/",
         function (response) {
           response.resume();
           if (opened || response.statusCode >= 400) return;
@@ -232,6 +181,5 @@ function run() {
 }
 module.exports = {
   supportedVersion: supportedVersion,
-  phoneAddresses: phoneAddresses,
 };
 if (require.main === module) run();
