@@ -1,5 +1,6 @@
 import "server-only";
 import { getSetting, setSetting } from "./db";
+import { credentials } from "./credentials";
 export interface Auth {
   access_token: string;
   refresh_token: string;
@@ -7,12 +8,13 @@ export interface Auth {
   athlete?: { id: number; firstname: string; lastname: string };
 }
 export function config() {
-  const clientId = process.env.STRAVA_CLIENT_ID,
-    secret = process.env.STRAVA_CLIENT_SECRET;
+  const saved = credentials();
+  const clientId = saved?.clientId,
+    secret = saved?.secret;
   const appUrl = process.env.APP_URL || "http://localhost:3000";
   if (!clientId || !secret)
     throw new Error(
-      "Add STRAVA_CLIENT_ID and STRAVA_CLIENT_SECRET to .env.local, then restart the app.",
+      "Open Connect Strava and enter your client ID and client secret.",
     );
   const url = new URL(appUrl);
   if (!["localhost", "127.0.0.1"].includes(url.hostname))

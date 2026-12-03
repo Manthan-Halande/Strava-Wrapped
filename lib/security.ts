@@ -1,14 +1,21 @@
 import type { NextRequest } from "next/server";
-export function guard(request: NextRequest) {
-  const host = request.nextUrl.hostname;
-  if (!["localhost", "127.0.0.1"].includes(host))
+/** NextURL normalizes 127.0.0.1 to localhost; use the validated Host header for OAuth cookies. */
+export function localOrigin(request: NextRequest) {
+  const host = request.headers.get("host") || request.nextUrl.host;
+  if (!/^(localhost|127\.0\.0\.1)(:\d{1,5})?$/.test(host))
     throw new Error("This application only accepts local requests.");
+  return new URL(`${request.nextUrl.protocol}//${host}`).origin;
+}
+export function guard(request: NextRequest) {
+  const local = new URL(localOrigin(request));
   const origin = request.headers.get("origin");
   if (
     origin &&
-    origin !== request.nextUrl.origin &&
-    origin !== `http://localhost:${request.nextUrl.port || 3000}` &&
-    origin !== `http://127.0.0.1:${request.nextUrl.port || 3000}`
+    origin !== local.origin &&
+    origin !==
+      `${local.protocol}//localhost:${local.port || (local.protocol === "https:" ? "443" : "80")}` &&
+    origin !==
+      `${local.protocol}//127.0.0.1:${local.port || (local.protocol === "https:" ? "443" : "80")}`
   )
     throw new Error("Request origin rejected.");
 }

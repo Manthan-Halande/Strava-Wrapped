@@ -24,11 +24,13 @@ import {
   FolderHeart,
   CheckCheck,
   ExternalLink,
+  Maximize2,
 } from "lucide-react";
 import { buildCards } from "@/lib/stats";
 import { demoActivities } from "@/lib/demo";
 import type { Activity, Preferences, StoryCard } from "@/lib/types";
 import Card from "./Card";
+import CardPreview from "./CardPreview";
 const defaultPrefs: Preferences = {
   units: "metric",
   hideName: false,
@@ -69,6 +71,11 @@ export default function Studio() {
     [message, setMessage] = useState(""),
     [error, setError] = useState(""),
     [ready, setReady] = useState(false);
+  const [clientId, setClientId] = useState(""),
+    [clientSecret, setClientSecret] = useState(""),
+    [savingCredentials, setSavingCredentials] = useState(false),
+    [connectionError, setConnectionError] = useState("");
+  const [previewOpen, setPreviewOpen] = useState(false);
   const exportRef = useRef<HTMLDivElement>(null),
     [exportCard, setExportCard] = useState<StoryCard | null>(null);
   const source = useMemo(
@@ -224,6 +231,26 @@ export default function Studio() {
       setBusy(false);
     }
   }
+  async function saveConnection(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setSavingCredentials(true);
+    setConnectionError("");
+    try {
+      const response = await fetch("/api/config", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ clientId, secret: clientSecret }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error);
+      setClientSecret("");
+      setStatus({ ...status, configured: true });
+      window.location.assign("/api/auth/connect");
+    } catch (error) {
+      setConnectionError((error as Error).message);
+      setSavingCredentials(false);
+    }
+  }
   async function disconnect() {
     if (
       !window.confirm(
@@ -234,7 +261,12 @@ export default function Studio() {
     try {
       const r = await fetch("/api/disconnect", { method: "POST" });
       if (!r.ok) throw new Error("Could not delete local data.");
-      setStatus({ ...status, connected: false, athlete: null });
+      setStatus({
+        ...status,
+        connected: false,
+        configured: false,
+        athlete: null,
+      });
       setActivities([]);
       setDemo(true);
       setSync(null);
@@ -303,14 +335,19 @@ export default function Studio() {
     return () => clearTimeout(timer);
   }, [message]);
   useEffect(() => {
-    if (!modal) return;
+    if (!modal && !previewOpen) return;
     const previous = document.activeElement as HTMLElement;
-    const panel = document.querySelector(".setup-modal") as HTMLElement;
+    const panel = document.querySelector(
+      modal ? ".setup-modal" : ".preview-dialog",
+    ) as HTMLElement;
     const focusable = () =>
       Array.from(panel.querySelectorAll<HTMLElement>("button,a[href],input"));
     focusable()[0]?.focus();
     const handler = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setModal(false);
+      if (e.key === "Escape") {
+        setModal(false);
+        setPreviewOpen(false);
+      }
       if (e.key === "Tab") {
         const els = focusable(),
           first = els[0],
@@ -329,7 +366,7 @@ export default function Studio() {
       document.removeEventListener("keydown", handler);
       previous?.focus();
     };
-  }, [modal]);
+  }, [modal, previewOpen]);
   const cardProps = { year, name: athleteName, prefs, total: cards.length };
   return (
     <div className="app-shell">
@@ -555,14 +592,14 @@ export default function Studio() {
                       aria-label={`Preview ${card.eyebrow}`}
                       onClick={() => setActive(card.id)}
                     >
-                      <div className="mini-card">
+                      <CardPreview className="mini-card">
                         <Card
                           {...cardProps}
                           card={card}
                           headline={headlines[card.id]}
                           number={cards.indexOf(card) + 1}
                         />
-                      </div>
+                      </CardPreview>
                       <span className="preview-label">
                         {selected?.id === card.id ? "EDITING" : "PREVIEW CARD"}
                       </span>
@@ -630,14 +667,14 @@ export default function Studio() {
               {selected && (
                 <>
                   <div className="editor-preview">
-                    <div className="editor-card">
+                    <CardPreview className="editor-card">
                       <Card
                         {...cardProps}
                         card={selected}
                         headline={headlines[selected.id]}
                         number={cards.indexOf(selected) + 1}
                       />
-                    </div>
+                    </CardPreview>
                   </div>
                   <div className="preview-controls">
                     <button
@@ -676,6 +713,13 @@ export default function Studio() {
                       <ChevronRight size={17} />
                     </button>
                   </div>
+                  <button
+                    className="expand-preview"
+                    onClick={() => setPreviewOpen(true)}
+                  >
+                    <Maximize2 size={15} />
+                    View full card
+                  </button>
                   <div className="editor-options">
                     <label className="field-label" htmlFor="headline">
                       YOUR HEADLINE <span>Optional</span>
@@ -853,7 +897,7 @@ export default function Studio() {
             ) : (
               <ol className="setup-steps">
                 <li>
-                  <b>Create your Strava API app</b>
+                  <b>Get your Strava app credentials</b>
                   <span>
                     Open{" "}
                     <a
@@ -862,24 +906,16 @@ export default function Studio() {
                       rel="noreferrer"
                     >
                       Strava API settings
-                    </a>{" "}
-                    and set the authorization callback domain to{" "}
-                    <code>localhost</code>.
+                    </a>
+                    . Create an app if needed, with <code>localhost</code> as
+                    its authorization callback domain.
                   </span>
                 </li>
                 <li>
-                  <b>Add your local credentials</b>
+                  <b>Paste them below</b>
                   <span>
-                    Copy <code>.env.example</code> to <code>.env.local</code>.
-                    Add your client ID and secret, then restart the app. Keep
-                    the secret private.
-                  </span>
-                </li>
-                <li>
-                  <b>Connect and choose your year</b>
-                  <span>
-                    Allow read access to your activities, including private
-                    ones, for the complete picture.
+                    We save them on this device and handle the connection. No
+                    files to edit, and no restart needed.
                   </span>
                 </li>
               </ol>
@@ -905,18 +941,69 @@ export default function Studio() {
               </>
             ) : (
               <>
-                <a
-                  className={`primary wide ${!status.configured ? "disabled" : ""}`}
-                  href={status.configured ? "/api/auth/connect" : undefined}
-                  aria-disabled={!status.configured}
-                >
-                  Connect with Strava
-                </a>
-                {!status.configured && (
-                  <p className="modal-note">
-                    Waiting for credentials in .env.local and an app restart.
-                  </p>
+                {status.configured && (
+                  <div className="saved-credentials">
+                    <ShieldCheck size={17} />
+                    <span>Credentials are saved on this device.</span>
+                    <a href="/api/auth/connect" className="primary wide">
+                      Connect with Strava
+                    </a>
+                  </div>
                 )}
+                <form className="credentials-form" onSubmit={saveConnection}>
+                  {status.configured && (
+                    <p className="modal-note">Or use a different Strava app:</p>
+                  )}
+                  <label htmlFor="client-id">Client ID</label>
+                  <input
+                    id="client-id"
+                    name="client-id"
+                    inputMode="numeric"
+                    autoComplete="off"
+                    placeholder="e.g. 123456"
+                    value={clientId}
+                    onChange={(e) => setClientId(e.target.value)}
+                    required
+                    pattern="[0-9]+"
+                    maxLength={20}
+                  />
+                  <label htmlFor="client-secret">Client secret</label>
+                  <input
+                    id="client-secret"
+                    name="client-secret"
+                    type="password"
+                    autoComplete="off"
+                    placeholder="Paste your Strava client secret"
+                    value={clientSecret}
+                    onChange={(e) => setClientSecret(e.target.value)}
+                    required
+                    minLength={16}
+                    maxLength={128}
+                  />
+                  {connectionError && (
+                    <p className="connection-error" role="alert">
+                      {connectionError}
+                    </p>
+                  )}
+                  <button
+                    className="primary wide"
+                    disabled={savingCredentials}
+                    type="submit"
+                  >
+                    {savingCredentials ? (
+                      <>
+                        <LoaderCircle size={16} className="spin" />
+                        Saving…
+                      </>
+                    ) : (
+                      "Save & connect Strava"
+                    )}
+                  </button>
+                  <p className="modal-note">
+                    Your secret stays on this computer and never appears in
+                    exported cards.
+                  </p>
+                </form>
               </>
             )}
             <button
@@ -928,6 +1015,39 @@ export default function Studio() {
             >
               Explore with demo data
             </button>
+          </section>
+        </div>
+      )}
+      {previewOpen && selected && (
+        <div
+          className="modal-backdrop"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setPreviewOpen(false);
+          }}
+        >
+          <section
+            className="preview-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Full card preview"
+          >
+            <div className="preview-dialog-toolbar">
+              <span>Full card preview</span>
+              <button
+                onClick={() => setPreviewOpen(false)}
+                aria-label="Close full card preview"
+              >
+                <X size={20} />
+              </button>
+            </div>
+            <CardPreview>
+              <Card
+                {...cardProps}
+                card={selected}
+                headline={headlines[selected.id]}
+                number={cards.indexOf(selected) + 1}
+              />
+            </CardPreview>
           </section>
         </div>
       )}

@@ -6,7 +6,7 @@ import type { Activity } from "./types";
 let db: Database.Database;
 export function database() {
   if (!db) {
-    const dir = join(process.cwd(), ".data");
+    const dir = process.env.WRAPPED_DATA_DIR || join(process.cwd(), ".data");
     mkdirSync(dir, { recursive: true, mode: 0o700 });
     db = new Database(join(dir, "wrapped.sqlite"));
     chmodSync(join(dir, "wrapped.sqlite"), 0o600);

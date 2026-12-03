@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { randomBytes } from "node:crypto";
 import { config } from "@/lib/strava";
-import { guard } from "@/lib/security";
+import { guard, localOrigin } from "@/lib/security";
 export async function GET(request: NextRequest) {
   try {
     guard(request);
-    const { clientId, appUrl } = config();
+    const { clientId } = config();
+    const appUrl = localOrigin(request);
     const state = randomBytes(24).toString("hex");
     const url = new URL("https://www.strava.com/oauth/authorize");
     url.search = new URLSearchParams({

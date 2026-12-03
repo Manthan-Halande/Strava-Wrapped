@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
-import { token, config } from "@/lib/strava";
+import { token } from "@/lib/strava";
 import { setSetting } from "@/lib/db";
-import { guard } from "@/lib/security";
+import { guard, localOrigin } from "@/lib/security";
 export async function GET(request: NextRequest) {
   const fallback = new URL("/", request.url);
   try {
     guard(request);
+    fallback.href = new URL("/", localOrigin(request)).href;
     const params = request.nextUrl.searchParams;
     if (
       !params.get("state") ||
@@ -23,7 +24,7 @@ export async function GET(request: NextRequest) {
     const auth = await token({ grant_type: "authorization_code", code });
     setSetting("auth", auth);
     const response = NextResponse.redirect(
-      new URL("/?connected=1", config().appUrl),
+      new URL("/?connected=1", localOrigin(request)),
     );
     response.cookies.delete("oauth_state");
     return response;

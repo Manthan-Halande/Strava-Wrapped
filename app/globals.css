@@ -461,9 +461,7 @@ h1 em {
   container-type: inline-size;
   overflow: hidden;
 }
-.mini-card .story-card {
-  zoom: calc(100cqw / 1080px);
-}
+
 .preview-label {
   position: absolute;
   bottom: 12px;
@@ -574,9 +572,7 @@ h1 em {
   height: 100%;
   container-type: inline-size;
 }
-.editor-card .story-card {
-  zoom: calc(100cqw / 1080px);
-}
+
 .preview-controls {
   display: flex;
   align-items: center;
@@ -1912,4 +1908,308 @@ code {
   .unit-row {
     font-size: 11px;
   }
+}
+
+/* Previews fit the complete fixed-size canvas in every browser. */
+.card-preview-frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 9 / 16;
+  overflow: hidden;
+}
+.card-preview-canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1080px;
+  height: 1920px;
+  transform-origin: top left;
+}
+.editor-card {
+  height: auto;
+  aspect-ratio: 9 / 16;
+}
+
+/* Stats carry the story; headlines provide a quieter introduction. */
+.story-card {
+  --stat-ember: #fb854a;
+}
+.story-card .card-body {
+  padding-top: 52px;
+}
+.story-card h2,
+.card-record h2 {
+  font-size: 80px;
+  line-height: 1.03;
+  letter-spacing: -0.5px;
+  margin: 26px 0 30px;
+  color: #f4dfc3;
+}
+.story-card .card-primary,
+.card-intro .card-primary,
+.card-final .card-primary {
+  margin-top: 30px;
+  gap: 16px;
+}
+.story-card .card-primary strong,
+.card-record .card-primary strong,
+.card-strength .card-primary strong,
+.card-routes .card-primary strong,
+.card-final .card-primary strong {
+  font-size: 248px;
+  line-height: 1;
+  color: var(--stat-ember);
+  letter-spacing: -3px;
+}
+.story-card .card-primary > span,
+.card-strength .card-primary > span {
+  font-size: 38px;
+  color: var(--stat-ember);
+}
+.card-intro .card-primary strong {
+  font-size: 320px;
+  color: var(--stat-ember);
+}
+.card-month .card-primary strong {
+  font-size: 188px;
+}
+.story-card .card-subtitle {
+  font-size: 27px;
+  line-height: 1.45;
+  color: #bea58b;
+  margin: 18px 0;
+}
+.story-card .card-stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 32px 38px;
+  padding: 32px 0 22px;
+  border-color: #f5bc813b;
+}
+.story-card .card-stats:empty {
+  display: none;
+}
+.story-card .card-stats > div:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+.story-card .card-stats strong {
+  font-size: 88px;
+  line-height: 1.06;
+  color: var(--stat-ember);
+  letter-spacing: -1px;
+}
+.story-card .card-stats strong.compact-stat {
+  font-size: 72px;
+}
+.story-card .card-stats span {
+  font-size: 24px;
+  letter-spacing: 2px;
+  color: #c5ad94;
+  margin-top: 12px;
+}
+.story-card .card-signoff {
+  margin-top: 30px;
+}
+.card-running {
+  background: #2c201a;
+  color: #f9e8cf;
+}
+.card-running:before {
+  background: radial-gradient(ellipse at 90% 60%, #99462040, transparent 70%);
+}
+.card-running .card-eyebrow,
+.card-final .card-eyebrow {
+  color: #d8a575;
+}
+.card-running .card-eyebrow > span {
+  background: var(--stat-ember);
+}
+.card-running .card-header,
+.card-final .card-header {
+  border-color: #e8b78033;
+}
+.card-running .bars > div {
+  background: #82472d;
+}
+.card-running .bars > .peak {
+  background: var(--stat-ember);
+}
+.card-running .chart-labels {
+  color: #b99d7e;
+}
+.card-running .card-signoff,
+.card-final .card-signoff {
+  color: #b0977b;
+}
+.card-cycling .card-primary,
+.card-rhythm .card-primary {
+  color: var(--stat-ember);
+}
+.card-final {
+  background: #33261e;
+  color: #f9e8cf;
+}
+.card-final:before {
+  background: radial-gradient(
+    ellipse at bottom right,
+    #af60302b,
+    transparent 65%
+  );
+}
+.final-mark {
+  opacity: 0.2;
+  top: 460px;
+}
+.intro-orbit {
+  top: 630px;
+  height: 410px;
+  opacity: 0.55;
+}
+.card-intro .intro-orbit svg {
+  width: 150px;
+  height: 190px;
+  left: 790px;
+  top: 110px;
+  opacity: 0.4;
+}
+.card-intro .card-subtitle {
+  max-width: 720px;
+}
+.route-art {
+  height: 455px;
+  margin-top: 14px;
+}
+.story-card .card-chart {
+  margin-top: 55px;
+}
+.bars {
+  height: 290px;
+}
+.strength-art {
+  height: 290px;
+  margin-top: 28px;
+  transform: rotate(-12deg) scale(0.85);
+}
+.heavy-art {
+  font-size: 265px;
+  margin-top: 30px;
+  color: var(--stat-ember);
+}
+.heavy-art span {
+  font-size: 24px;
+  color: #d5ae8a;
+}
+.heatmap {
+  height: 360px;
+  margin-top: 40px;
+}
+.route-grid {
+  margin-top: 35px;
+  gap: 12px;
+}
+.route-grid svg {
+  height: 145px;
+}
+.credentials-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 20px;
+}
+.credentials-form label {
+  font-size: 14px;
+  color: #e7e9db;
+  margin-top: 6px;
+}
+.credentials-form input {
+  min-width: 0;
+  width: 100%;
+  background: #10140e;
+  border: 1px solid #49543b;
+  border-radius: 7px;
+  padding: 13px 14px;
+  color: #f0eee6;
+  font-size: 16px;
+}
+.credentials-form input::placeholder {
+  color: #7f8c71;
+  font-size: 14px;
+}
+.credentials-form .primary {
+  margin-top: 14px;
+}
+.credentials-form .modal-note {
+  margin: 0;
+}
+.saved-credentials {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 9px;
+  font-size: 13px;
+  color: #bccc9e;
+  padding: 15px;
+  background: #27321d;
+  border: 1px solid #455335;
+  border-radius: 8px;
+}
+.saved-credentials .primary {
+  margin-top: 8px;
+}
+.connection-error {
+  font-size: 13px;
+  line-height: 1.5;
+  color: #ffc7b0;
+  background: #3b221b;
+  border: 1px solid #82452d;
+  border-radius: 6px;
+  padding: 12px;
+}
+.expand-preview {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: calc(100% - 36px);
+  margin: 0 18px 14px;
+  padding: 10px;
+  border: 1px solid #465039;
+  border-radius: 6px;
+  background: #252d1e;
+  color: #c8d1b7;
+  font-size: 12px;
+}
+.preview-dialog {
+  width: min(550px, calc((100dvh - 130px) * 0.5625), calc(100vw - 48px));
+}
+.preview-dialog-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 0 14px;
+  font-size: 14px;
+  color: #e9e3d5;
+}
+.preview-dialog-toolbar button {
+  background: #34382b;
+  border-radius: 50%;
+  width: 32px;
+  height: 32px;
+}
+.preview-dialog .card-preview-frame {
+  border-radius: 8px;
+  box-shadow: 0 16px 70px #0008;
+}
+@media (min-width: 421px) and (max-width: 720px) {
+  .editor-panel .expand-preview {
+    grid-column: 1;
+    grid-row: 4;
+  }
+  .editor-options {
+    grid-row: 2 / span 3;
+  }
+}
+
+.tile-preview:after {
+  display: none;
 }

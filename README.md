@@ -18,17 +18,19 @@ Open http://localhost:3000. Demo mode works without an account or credentials. A
 ## Connect Strava
 
 1. Create your own application at https://www.strava.com/settings/api. Use `localhost` as the Authorization Callback Domain.
-2. Copy `.env.example` to `.env.local`.
-3. Set `STRAVA_CLIENT_ID` and `STRAVA_CLIENT_SECRET` to your app credentials. Leave `APP_URL=http://localhost:3000` unless changing the local port.
-4. Restart the app, open **Connect Strava**, and authorize activity read access including private activities.
-5. Choose a year and select **Sync / resume**. The app saves progress and caches data in `.data/wrapped.sqlite`.
+2. In the app, open **Connect Strava**. Paste the **Client ID** and **Client secret** from your Strava API settings.
+3. Select **Save & connect Strava**, then authorize activity read access including private activities. No environment-file edits or server restart are needed.
+4. Choose a year and select **Sync / resume**. The app saves progress and caches data in `.data/wrapped.sqlite`.
 
-Use the same hostname as APP_URL when authorizing. No Strava password is entered in this application. Each user supplies their own API app credentials; do not share client secrets or tokens.
+The app stores credentials server-side in its protected local database. They are never returned by the status API, stored in browser localStorage, or included in exported cards. Disconnecting and deleting local data removes saved app credentials too. Advanced users can still supply `STRAVA_CLIENT_ID` and `STRAVA_CLIENT_SECRET` through `.env.local`; credentials saved in the app take precedence.
+
+Authorization preserves the local hostname and port you use to open the app. No Strava password is entered in this application. Each user supplies their own API app credentials; do not share client secrets or tokens.
 
 ## Features
 
 - Running/cycling summaries, longest run/ride/activity, biggest climb, consistency, peak month, training rhythm, route collage, strength summaries, and final scorecard.
-- Headline editing, filters, ordering, selected-card export, metric/imperial units, and sharing preferences.
+- Larger Ember stats, headline editing, filters, ordering, selected-card export, metric/imperial units, and sharing preferences.
+- Complete card previews in Chromium and Firefox, plus an expanded viewer that fits the card to your screen.
 - Individual 1080 × 1920 PNG downloads and ZIP export of selected cards. Cards render locally in your browser using the same component as the previews.
 - Local OAuth token refresh, paginated import, cached strength descriptions, and resumable rate-limit handling.
 - Demo mode and locally persisted deck preferences.
@@ -88,11 +90,11 @@ npm start
 Optional browser checks:
 
 ```sh
-npx playwright install chromium
+npx playwright install chromium firefox
 npm run build
-npm start
-# In another terminal:
-npx playwright test
+WRAPPED_DATA_DIR=/tmp/wrapped-browser-tests npm start
+# In another terminal (the credentials test writes fictional values to this isolated cache):
+WRAPPED_TEST_ISOLATED=1 npx playwright test
 ```
 
 ## Docker
@@ -101,7 +103,7 @@ npx playwright test
 docker compose up --build
 ```
 
-Open http://localhost:3000. Copy `.env.example` to `.env.local` first (empty credentials are fine for demo mode). The named volume retains local activity data. Deleting the volume deletes cached data and tokens.
+Open http://localhost:3000. Configure credentials through **Connect Strava**; no environment file is required. The named volume retains local activity data. Deleting the volume deletes cached data and tokens.
 
 ## Contributing
 

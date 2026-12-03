@@ -44,7 +44,7 @@ export default function Card({
           <span />
           {card.eyebrow}
         </div>
-        <h2 style={displayTitle.length > 40 ? { fontSize: 92 } : undefined}>
+        <h2 style={displayTitle.length > 40 ? { fontSize: 68 } : undefined}>
           {displayTitle.split("\n").map((s, i) => (
             <span key={i}>{s}</span>
           ))}
@@ -185,7 +185,11 @@ export default function Card({
         <div className="card-stats">
           {card.stats.map((s, i) => (
             <div key={i}>
-              <strong>{s.value}</strong>
+              <strong
+                className={s.value.length > 10 ? "compact-stat" : undefined}
+              >
+                {s.value}
+              </strong>
               <span>{s.label}</span>
             </div>
           ))}

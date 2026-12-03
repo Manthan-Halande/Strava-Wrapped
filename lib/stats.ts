@@ -41,12 +41,19 @@ export function buildCards(
       kind: "intro",
       eyebrow: "YOUR YEAR IN MOTION",
       title: "You made\nit happen.",
-      value: String(year),
-      unit: "",
+      value: num(days.length),
+      unit: "active days",
       subtitle: "Every early start. Every extra mile. All yours.",
       stats: [
         { label: "ACTIVITIES", value: num(activities.length) },
-        { label: "ACTIVE DAYS", value: num(days.length) },
+        {
+          label: "RUNNING",
+          value: `${num(sum(runs, "distance") / factor, 1)} ${unit}`,
+        },
+        {
+          label: "CYCLING",
+          value: `${num(sum(rides, "distance") / factor, 1)} ${unit}`,
+        },
         { label: "TIME IN MOTION", value: hours },
       ],
     },
@@ -339,8 +346,8 @@ export function buildCards(
     kind: "final",
     eyebrow: "THAT WAS YOUR YEAR",
     title: "Same you.\nMore stories.",
-    value: String(year),
-    unit: "WRAPPED",
+    value: num(activities.length),
+    unit: "activities",
     subtitle: "Here’s to everything that comes next.",
     stats: [
       {
