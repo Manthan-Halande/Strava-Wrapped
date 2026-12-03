@@ -1,5 +1,5 @@
 import type { NextRequest } from "next/server";
-/** NextURL normalizes 127.0.0.1 to localhost; use the validated Host header for OAuth cookies. */
+/** NextURL normalizes 127.0.0.1 to localhost; validate the original Host header for local-only requests. */
 export function localOrigin(request: NextRequest) {
   const host = request.headers.get("host") || request.nextUrl.host;
   if (!/^(localhost|127\.0\.0\.1)(:\d{1,5})?$/.test(host))

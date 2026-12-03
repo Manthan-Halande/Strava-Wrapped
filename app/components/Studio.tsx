@@ -10,7 +10,7 @@ import {
   Download,
   Flame,
   GripVertical,
-  Link2,
+  UploadCloud,
   LoaderCircle,
   LockKeyhole,
   Plus,
@@ -19,8 +19,6 @@ import {
   ShieldCheck,
   Sparkles,
   X,
-  Eye,
-  EyeOff,
   FolderHeart,
   CheckCheck,
   ExternalLink,
@@ -28,7 +26,12 @@ import {
 } from "lucide-react";
 import { buildCards } from "@/lib/stats";
 import { demoActivities } from "@/lib/demo";
-import type { Activity, Preferences, StoryCard } from "@/lib/types";
+import type {
+  Activity,
+  Preferences,
+  StoryCard,
+  ArchiveInfo,
+} from "@/lib/types";
 import Card from "./Card";
 import CardPreview from "./CardPreview";
 const defaultPrefs: Preferences = {
@@ -39,26 +42,13 @@ const defaultPrefs: Preferences = {
   trimRoutes: true,
 };
 interface Status {
-  connected: boolean;
-  configured: boolean;
-  athlete: { firstname: string; lastname: string } | null;
-}
-interface Sync {
-  complete: boolean;
-  listed: boolean;
-  retryAt?: string;
-  updatedAt?: string;
+  archive: ArchiveInfo | null;
 }
 export default function Studio() {
   const [year, setYear] = useState(new Date().getFullYear() - 1),
     [demo, setDemo] = useState(true),
     [activities, setActivities] = useState<Activity[]>([]),
-    [status, setStatus] = useState<Status>({
-      connected: false,
-      configured: false,
-      athlete: null,
-    }),
-    [sync, setSync] = useState<Sync | null>(null);
+    [status, setStatus] = useState<Status>({ archive: null });
   const [prefs, setPrefs] = useState<Preferences>(defaultPrefs),
     [hidden, setHidden] = useState<string[]>([]),
     [order, setOrder] = useState<string[]>([]),
@@ -71,10 +61,12 @@ export default function Studio() {
     [message, setMessage] = useState(""),
     [error, setError] = useState(""),
     [ready, setReady] = useState(false);
-  const [clientId, setClientId] = useState(""),
-    [clientSecret, setClientSecret] = useState(""),
-    [savingCredentials, setSavingCredentials] = useState(false),
-    [connectionError, setConnectionError] = useState("");
+  const [displayName, setDisplayName] = useState("My training year"),
+    [timeZone, setTimeZone] = useState("UTC"),
+    [zones, setZones] = useState<string[]>(["UTC"]),
+    [selectedFile, setSelectedFile] = useState<File | null>(null),
+    [uploadProgress, setUploadProgress] = useState(0),
+    [importError, setImportError] = useState("");
   const [previewOpen, setPreviewOpen] = useState(false);
   const exportRef = useRef<HTMLDivElement>(null),
     [exportCard, setExportCard] = useState<StoryCard | null>(null);
@@ -117,26 +109,30 @@ export default function Studio() {
   );
   const athleteName = demo
     ? "Alex Morgan"
-    : status.athlete
-      ? `${status.athlete.firstname} ${status.athlete.lastname}`
-      : "Your year";
+    : status.archive?.displayName || "My training year";
   useEffect(() => {
     try {
       const p = JSON.parse(localStorage.getItem("yim-preferences") || "null");
       if (p) setPrefs({ ...defaultPrefs, ...p });
     } catch {}
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    setTimeZone(zone);
+    setZones([
+      ...new Set(["UTC", zone, ...Intl.supportedValuesOf("timeZone")]),
+    ]);
     setReady(true);
     fetch("/api/status")
       .then((r) => r.json())
       .then((s) => {
         setStatus(s);
-        if (s.connected) setDemo(false);
+        if (s.archive) {
+          setDemo(false);
+          setDisplayName(s.archive.displayName);
+          setTimeZone(s.archive.timeZone);
+          if (s.archive.years.length) setYear(s.archive.years[0]);
+        }
       })
       .catch(() => setError("Could not reach the local server."));
-    const params = new URLSearchParams(location.search);
-    if (params.get("error")) setError(params.get("error")!);
-    if (params.has("connected") || params.has("error"))
-      history.replaceState({}, "", location.pathname);
   }, []);
   useEffect(() => {
     if (ready) localStorage.setItem("yim-preferences", JSON.stringify(prefs));
@@ -157,13 +153,12 @@ export default function Studio() {
     if (!demo) {
       let valid = true;
       setActivities([]);
-      setSync(null);
+
       fetch(`/api/activities?year=${year}`)
         .then((r) => r.json())
         .then((d) => {
           if (valid) {
             setActivities(d.activities || []);
-            setSync(d.sync);
           }
         })
         .catch(() => setError("Could not load cached activities."));
@@ -171,7 +166,7 @@ export default function Studio() {
         valid = false;
       };
     }
-  }, [demo, year]);
+  }, [demo, year, status.archive?.importedAt]);
   function saveDeck(next: {
     hidden?: string[];
     order?: string[];
@@ -201,77 +196,91 @@ export default function Studio() {
     [ids[i], ids[j]] = [ids[j], ids[i]];
     saveDeck({ order: ids });
   }
-  async function startSync() {
-    setBusy(true);
-    setError("");
-    setDemo(false);
-    try {
-      let data;
-      let first = true;
-      do {
-        const response = await fetch("/api/sync", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ year, refresh: first }),
-        });
-        data = await response.json();
-        if (!response.ok) throw new Error(data.error);
-        setActivities(data.activities);
-        setSync(data.sync);
-        first = false;
-      } while (!data.sync.complete && !data.sync.retryAt);
-      setMessage(
-        data.sync.complete
-          ? "Your year is ready. Make it yours."
-          : "Sync paused at Strava’s rate limit. Your progress is saved.",
+  async function startImport(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!selectedFile) {
+      setImportError("Choose the ZIP downloaded from Strava first.");
+      return;
+    }
+    if (selectedFile.size > 2 * 1024 * 1024 * 1024) {
+      setImportError(
+        "This archive is larger than 2 GB. Choose activities.csv, or a ZIP containing only activities.csv and the activities folder.",
       );
-    } catch (e) {
-      setError((e as Error).message);
+      return;
+    }
+    setBusy(true);
+    setImportError("");
+    setError("");
+    setUploadProgress(0);
+    try {
+      const result = await new Promise<{ archive: ArchiveInfo }>(
+        (resolve, reject) => {
+          const xhr = new XMLHttpRequest();
+          xhr.open("POST", "/api/import");
+          xhr.setRequestHeader("Content-Type", "application/octet-stream");
+          xhr.setRequestHeader(
+            "X-Archive-Name",
+            selectedFile.name.replace(/[^a-zA-Z0-9._-]/g, "_"),
+          );
+          xhr.setRequestHeader("X-Time-Zone", timeZone);
+          xhr.setRequestHeader(
+            "X-Display-Name",
+            encodeURIComponent(displayName),
+          );
+          xhr.upload.onprogress = (event) => {
+            if (event.lengthComputable)
+              setUploadProgress(Math.round((event.loaded / event.total) * 100));
+          };
+          xhr.onload = () => {
+            try {
+              const data = JSON.parse(xhr.responseText);
+              if (xhr.status >= 200 && xhr.status < 300) resolve(data);
+              else
+                reject(new Error(data.error || "Could not read this archive."));
+            } catch (error) {
+              reject(error);
+            }
+          };
+          xhr.onerror = () =>
+            reject(
+              new Error(
+                "Could not reach the local server. Your previous library is unchanged.",
+              ),
+            );
+          xhr.send(selectedFile);
+        },
+      );
+      setStatus({ archive: result.archive });
+      setYear(result.archive.years[0]);
+      setDemo(false);
+      setActive("intro");
+      setSelectedFile(null);
+      setModal(false);
+      setMessage(
+        `Imported ${result.archive.activityCount} activities and ${result.archive.routeCount} routes. Your year is ready.`,
+      );
+    } catch (error) {
+      setImportError((error as Error).message);
     } finally {
       setBusy(false);
-    }
-  }
-  async function saveConnection(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setSavingCredentials(true);
-    setConnectionError("");
-    try {
-      const response = await fetch("/api/config", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ clientId, secret: clientSecret }),
-      });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error);
-      setClientSecret("");
-      setStatus({ ...status, configured: true });
-      window.location.assign("/api/auth/connect");
-    } catch (error) {
-      setConnectionError((error as Error).message);
-      setSavingCredentials(false);
     }
   }
   async function disconnect() {
     if (
       !window.confirm(
-        "Delete all locally cached Strava activities and tokens? You can reconnect later.",
+        "Delete the imported activities and descriptions from this app? Your original ZIP is not changed.",
       )
     )
       return;
     try {
       const r = await fetch("/api/disconnect", { method: "POST" });
       if (!r.ok) throw new Error("Could not delete local data.");
-      setStatus({
-        ...status,
-        connected: false,
-        configured: false,
-        athlete: null,
-      });
+      setStatus({ archive: null });
       setActivities([]);
       setDemo(true);
-      setSync(null);
+
       setModal(false);
-      setMessage("Local Strava data deleted. Demo mode is on.");
+      setMessage("Imported library deleted. Demo mode is on.");
     } catch (e) {
       setError((e as Error).message);
     }
@@ -395,7 +404,7 @@ export default function Studio() {
           <FolderHeart size={19} /> Story studio <span>{visible.length}</span>
         </button>
         <button className="nav-item" onClick={() => setModal(true)}>
-          <Link2 size={19} /> Data connection
+          <UploadCloud size={19} /> Import archive
         </button>
         <div className="sidebar-bottom">
           <div className="local-badge">
@@ -425,11 +434,11 @@ export default function Studio() {
             <div>
               {athleteName}
               <small>
-                {demo ? "Exploring demo data" : "Connected with Strava"}
+                {demo ? "Exploring demo data" : "Imported from Strava"}
               </small>
             </div>
             <button
-              aria-label="Connection settings"
+              aria-label="Archive settings"
               onClick={() => setModal(true)}
             >
               <Settings2 size={17} />
@@ -450,8 +459,8 @@ export default function Studio() {
               className="connection-button"
               onClick={() => setModal(true)}
             >
-              <Link2 size={15} />
-              {status.connected ? "Strava connected" : "Connect Strava"}
+              <UploadCloud size={15} />
+              {status.archive ? "Archive imported" : "Import Strava archive"}
             </button>
           </div>
         </header>
@@ -501,46 +510,36 @@ export default function Studio() {
               <strong>
                 {demo
                   ? "A little inspiration before your story begins."
-                  : sync?.complete
-                    ? "Your training year, ready to tell."
-                    : activities.length
-                      ? "Your imported activities are here."
-                      : "Your story starts with a sync."}
+                  : "Your training year, ready to tell."}
               </strong>
               <span>
-                {demo
-                  ? "You’re viewing fictional demo data. Connect Strava to make it yours."
-                  : sync?.retryAt
-                    ? `Sync paused. Resume after ${new Date(sync.retryAt).toLocaleString()}.`
-                    : sync?.complete
-                      ? `${activities.length} activities cached locally. Refresh to pick up changes.`
-                      : "Sync your activities to build your cards. Incomplete imports are labelled below."}
+                {busy
+                  ? uploadProgress < 100
+                    ? `Copying archive locally… ${uploadProgress}%`
+                    : "Reading activity summaries and routes…"
+                  : demo
+                    ? "You’re viewing fictional demo data. Import your Strava archive to make it yours."
+                    : `${activities.length} activities this year. ${status.archive?.routeCount || 0} routes imported across your archive.`}
               </span>
             </div>
             <button
               disabled={busy || exporting}
               onClick={() =>
-                demo
-                  ? status.connected
-                    ? setDemo(false)
-                    : setModal(true)
-                  : startSync()
+                demo && status.archive ? setDemo(false) : setModal(true)
               }
             >
               {busy ? (
                 <LoaderCircle className="spin" size={15} />
-              ) : demo ? (
-                <Plus size={15} />
               ) : (
-                <RefreshCw size={15} />
+                <UploadCloud size={15} />
               )}{" "}
-              {demo
-                ? "Make it mine"
-                : busy
-                  ? "Syncing…"
-                  : sync?.complete
-                    ? "Refresh year"
-                    : "Sync / resume"}
+              {busy
+                ? "Importing…"
+                : demo && status.archive
+                  ? "Open my year"
+                  : status.archive
+                    ? "Import newer archive"
+                    : "Import my archive"}
             </button>
           </div>
           {error && (
@@ -551,12 +550,20 @@ export default function Studio() {
               </button>
             </div>
           )}
-          {!demo && activities.length > 0 && !sync?.complete && (
-            <div className="incomplete">
-              Partial import — stats may change as more activities and
-              descriptions arrive.
+          {!demo && status.archive?.warnings.length ? (
+            <div className="archive-notes">
+              <details>
+                <summary>
+                  Import notes · {status.archive.warnings.length}
+                </summary>
+                <ul>
+                  {status.archive.warnings.map((warning, i) => (
+                    <li key={i}>{warning}</li>
+                  ))}
+                </ul>
+              </details>
             </div>
-          )}
+          ) : null}
           <div className="studio-layout">
             <section className="deck-panel">
               <div className="section-heading">
@@ -642,7 +649,7 @@ export default function Studio() {
                   <p>
                     {cards.length
                       ? "Strength cards appear when descriptions contain recognizable weights and reps."
-                      : "Sync your Strava activities or explore the demo to see what’s possible."}
+                      : "Import your Strava archive or explore the demo to see what’s possible."}
                   </p>
                   <button
                     onClick={() =>
@@ -874,136 +881,166 @@ export default function Studio() {
               <X />
             </button>
             <div className="modal-logo">
-              <Link2 size={28} />
+              <UploadCloud size={28} />
             </div>
-            <div className="overline">YOUR DATA. YOUR DEVICE.</div>
+            <div className="overline">NO SUBSCRIPTION. JUST YOUR STORY.</div>
             <h2 id="setup-title">
-              Bring your year
-              <br />
-              into the picture.
+              Your archive. <br />
+              Your year.
             </h2>
             <p>
-              Connect your own Strava account. Activities and credentials stay
-              on this computer.
+              Choose the ZIP from Strava’s download email. We read it on this
+              computer to build your cards. No API keys or paid account needed.
             </p>
-            {status.connected ? (
+            {status.archive && (
               <div className="connected-box">
                 <ShieldCheck />
                 <div>
-                  <strong>{status.athlete?.firstname} is connected</strong>
-                  <p>Choose a year, then sync to generate your deck.</p>
+                  <strong>
+                    {status.archive.activityCount} activities imported
+                  </strong>
+                  <p>
+                    {status.archive.routeCount} routes ·{" "}
+                    {status.archive.descriptionCount} descriptions ·{" "}
+                    {status.archive.years.join(", ")}
+                  </p>
                 </div>
               </div>
-            ) : (
-              <ol className="setup-steps">
-                <li>
-                  <b>Get your Strava app credentials</b>
-                  <span>
-                    Open{" "}
-                    <a
-                      href="https://www.strava.com/settings/api"
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      Strava API settings
-                    </a>
-                    . Create an app if needed, with <code>localhost</code> as
-                    its authorization callback domain.
-                  </span>
-                </li>
-                <li>
-                  <b>Paste them below</b>
-                  <span>
-                    We save them on this device and handle the connection. No
-                    files to edit, and no restart needed.
-                  </span>
-                </li>
-              </ol>
             )}
-            {status.connected ? (
+            <form className="archive-form" onSubmit={startImport}>
+              <label htmlFor="display-name">Name on your cards</label>
+              <input
+                id="display-name"
+                maxLength={80}
+                value={displayName}
+                onChange={(e) => setDisplayName(e.target.value)}
+                placeholder="Your name"
+                disabled={busy}
+              />
+              <label htmlFor="import-timezone">Time zone for your year</label>
+              <select
+                id="import-timezone"
+                value={timeZone}
+                onChange={(e) => setTimeZone(e.target.value)}
+                disabled={busy}
+              >
+                {zones.map((zone) => (
+                  <option key={zone} value={zone}>
+                    {zone.replace(/_/g, " ")}
+                  </option>
+                ))}
+              </select>
+              <p className="modal-note">
+                Archive timestamps are read as UTC and converted to this zone
+                for calendar days and yearly totals.
+              </p>
+              <label
+                className="archive-dropzone"
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  if (!busy) {
+                    setSelectedFile(e.dataTransfer.files[0] || null);
+                    setImportError("");
+                  }
+                }}
+              >
+                <UploadCloud size={30} />
+                <strong>
+                  {selectedFile
+                    ? selectedFile.name
+                    : "Choose or drop your Strava ZIP"}
+                </strong>
+                <span>
+                  {selectedFile
+                    ? `${(selectedFile.size / 1024 / 1024).toFixed(1)} MB · ready to import`
+                    : "ZIP preferred · activities.csv also supported"}
+                </span>
+                <input
+                  aria-label="Strava archive file"
+                  type="file"
+                  accept=".zip,.csv,application/zip,text/csv"
+                  disabled={busy}
+                  onChange={(e) => {
+                    setSelectedFile(e.target.files?.[0] || null);
+                    setImportError("");
+                  }}
+                />
+              </label>
+              {status.archive && (
+                <p className="modal-note">
+                  A successful import replaces your current library. An
+                  unreadable archive leaves it unchanged.
+                </p>
+              )}
+              {importError && (
+                <p className="connection-error" role="alert">
+                  {importError}
+                </p>
+              )}
+              {busy && (
+                <div className="import-progress" role="status">
+                  <progress max={100} value={uploadProgress} />
+                  <span>
+                    {uploadProgress < 100
+                      ? `Copying locally… ${uploadProgress}%`
+                      : "Reading activities and route files. Large archives can take a minute."}
+                  </span>
+                </div>
+              )}
+              <button
+                className="primary wide"
+                type="submit"
+                disabled={busy || !selectedFile}
+              >
+                {busy ? (
+                  <>
+                    <LoaderCircle className="spin" size={16} />
+                    Importing…
+                  </>
+                ) : (
+                  <>
+                    <UploadCloud size={16} />
+                    Import archive
+                  </>
+                )}
+              </button>
+            </form>
+            <details className="archive-help">
+              <summary>Need to download your archive?</summary>
+              <p>
+                Open{" "}
+                <a
+                  href="https://www.strava.com/account"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Strava account settings
+                </a>
+                , request your account download, then choose the ZIP from the
+                email here. Keep the ZIP intact so route files are included.
+              </p>
+            </details>
+            <p className="modal-note">
+              Only activity summaries, descriptions, and simplified routes are
+              saved. Photos and other account files are ignored; the temporary
+              ZIP copy is deleted.
+            </p>
+            {status.archive && (
               <>
                 <button
                   className="primary wide"
+                  disabled={busy}
                   onClick={() => {
                     setDemo(false);
                     setModal(false);
                   }}
                 >
-                  Open my Strava year
+                  Open my imported year
                 </button>
-                <button className="danger" onClick={disconnect}>
-                  Disconnect & delete local Strava data
+                <button className="danger" disabled={busy} onClick={disconnect}>
+                  Delete imported library
                 </button>
-                <p className="modal-note">
-                  To revoke the app’s access as well, remove it in your Strava
-                  account settings.
-                </p>
-              </>
-            ) : (
-              <>
-                {status.configured && (
-                  <div className="saved-credentials">
-                    <ShieldCheck size={17} />
-                    <span>Credentials are saved on this device.</span>
-                    <a href="/api/auth/connect" className="primary wide">
-                      Connect with Strava
-                    </a>
-                  </div>
-                )}
-                <form className="credentials-form" onSubmit={saveConnection}>
-                  {status.configured && (
-                    <p className="modal-note">Or use a different Strava app:</p>
-                  )}
-                  <label htmlFor="client-id">Client ID</label>
-                  <input
-                    id="client-id"
-                    name="client-id"
-                    inputMode="numeric"
-                    autoComplete="off"
-                    placeholder="e.g. 123456"
-                    value={clientId}
-                    onChange={(e) => setClientId(e.target.value)}
-                    required
-                    pattern="[0-9]+"
-                    maxLength={20}
-                  />
-                  <label htmlFor="client-secret">Client secret</label>
-                  <input
-                    id="client-secret"
-                    name="client-secret"
-                    type="password"
-                    autoComplete="off"
-                    placeholder="Paste your Strava client secret"
-                    value={clientSecret}
-                    onChange={(e) => setClientSecret(e.target.value)}
-                    required
-                    minLength={16}
-                    maxLength={128}
-                  />
-                  {connectionError && (
-                    <p className="connection-error" role="alert">
-                      {connectionError}
-                    </p>
-                  )}
-                  <button
-                    className="primary wide"
-                    disabled={savingCredentials}
-                    type="submit"
-                  >
-                    {savingCredentials ? (
-                      <>
-                        <LoaderCircle size={16} className="spin" />
-                        Saving…
-                      </>
-                    ) : (
-                      "Save & connect Strava"
-                    )}
-                  </button>
-                  <p className="modal-note">
-                    Your secret stays on this computer and never appears in
-                    exported cards.
-                  </p>
-                </form>
               </>
             )}
             <button

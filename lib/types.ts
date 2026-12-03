@@ -55,3 +55,17 @@ export interface Preferences {
   hideTitles: boolean;
   trimRoutes: boolean;
 }
+
+export interface ArchiveInfo {
+  source: "archive";
+  filename: string;
+  importedAt: string;
+  displayName: string;
+  timeZone: string;
+  activityCount: number;
+  routeCount: number;
+  descriptionCount: number;
+  years: number[];
+  skipped: number;
+  warnings: string[];
+}

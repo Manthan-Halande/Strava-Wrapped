@@ -1,10 +1,10 @@
 # Year in Motion
 
-Your training, wrapped. A local, open-source studio that turns your Strava year into Ember-themed Instagram story cards.
+Your training, wrapped. A local, open-source studio that turns a Strava account archive into Ember-themed Instagram story cards. **No subscription, API application, or credentials required.**
 
 ## Run locally
 
-Requires Node.js 22.16+ and npm. Node.js 24 LTS is recommended. On Linux, native SQLite installation may require Python 3, make, and a C++ compiler if a prebuilt binary is unavailable.
+Requires **Node.js 22.16+** and npm. Check `node --version` first; Node 12 cannot run this app. On Linux, native SQLite installation may need Python 3, make, and a C++ compiler if no prebuilt binary is available.
 
 ```sh
 git clone https://github.com/Manthan-Halande/Strava-Wrapped.git
@@ -13,32 +13,46 @@ npm ci
 npm run dev
 ```
 
-Open http://localhost:3000. Demo mode works without an account or credentials. All demo activities are fictional.
+Open http://localhost:3000. Demo mode works immediately with fictional data.
 
-## Connect Strava
+## Import your Strava archive
 
-1. Create your own application at https://www.strava.com/settings/api. Use `localhost` as the Authorization Callback Domain.
-2. In the app, open **Connect Strava**. Paste the **Client ID** and **Client secret** from your Strava API settings.
-3. Select **Save & connect Strava**, then authorize activity read access including private activities. No environment-file edits or server restart are needed.
-4. Choose a year and select **Sync / resume**. The app saves progress and caches data in `.data/wrapped.sqlite`.
+1. On Strava's website, open https://www.strava.com/account and request your account download. [Official export instructions](https://support.strava.com/en-us/articles/15401919-how-do-i-export-my-strava-data).
+2. Download the ZIP from Strava's email. Keep it intact so its activity files remain available for maps.
+3. Open **Import Strava archive** in the app. Enter the name you want on your cards and choose your time zone.
+4. Select the ZIP and press **Import archive**. The app imports all years and opens the newest year automatically.
+5. Review any import notes, choose your year, personalize the deck, and export PNG cards or a ZIP.
 
-The app stores credentials server-side in its protected local database. They are never returned by the status API, stored in browser localStorage, or included in exported cards. Disconnecting and deleting local data removes saved app credentials too. Advanced users can still supply `STRAVA_CLIENT_ID` and `STRAVA_CLIENT_SECRET` through `.env.local`; credentials saved in the app take precedence.
+You can also import `activities.csv` alone for summaries and strength descriptions; route artwork requires the activity files in the original ZIP.
 
-Authorization preserves the local hostname and port you use to open the app. No Strava password is entered in this application. Each user supplies their own API app credentials; do not share client secrets or tokens.
+Importing a newer archive replaces the existing library atomically, preventing duplicates and reflecting removed activities. A malformed or unreadable archive leaves the existing library intact. There is no background syncing or contact with Strava after import.
 
-## Features
+## What is imported
 
-- Running/cycling summaries, longest run/ride/activity, biggest climb, consistency, peak month, training rhythm, route collage, strength summaries, and final scorecard.
-- Larger Ember stats, headline editing, filters, ordering, selected-card export, metric/imperial units, and sharing preferences.
-- Complete card previews in Chromium and Firefox, plus an expanded viewer that fits the card to your screen.
-- Individual 1080 × 1920 PNG downloads and ZIP export of selected cards. Cards render locally in your browser using the same component as the previews.
-- Local OAuth token refresh, paginated import, cached strength descriptions, and resumable rate-limit handling.
-- Demo mode and locally persisted deck preferences.
-- Disconnect and delete local Strava data. To revoke provider access too, remove the application at https://www.strava.com/settings/apps.
+- `activities.csv`: activity names, IDs, sports, dates, descriptions, distance, moving/elapsed time, elevation, heart rate, and power where present.
+- Duplicate CSV columns are handled explicitly. The later raw `Distance` field is metres; the first display-distance field is treated as kilometres only when the raw field is unavailable.
+- GPX, TCX, and FIT activity files, optionally gzipped (`.gpx.gz`, `.tcx.gz`, `.fit.gz`), provide simplified routes. Filenames are matched using the CSV's `Filename` column.
+- Account photos and unrelated files are ignored. Files are read directly from the ZIP rather than extracted to arbitrary filesystem paths.
+- The uploaded ZIP is streamed to a temporary local file and deleted after processing. Only normalized activities, descriptions, simplified polylines, and the import report are retained in `.data/wrapped.sqlite`.
+
+Archive imports support ZIP files up to **2 GB**, summaries up to **64 MB**, and individual route files up to **32 MB** after decompression. For a larger archive, import the CSV alone or make a ZIP with `activities.csv` and its `activities/` folder, leaving out photos. Damaged, absent, or unsupported route files keep their activity summaries and appear in the import report. No GPS data means a deliberately designed fallback card.
+
+Archive dates without an explicit timezone are interpreted as UTC, then converted to the time zone selected during import. The browser's zone is selected initially. This chosen zone governs calendar days, streaks, training rhythm, and year boundaries; the CSV does not reliably supply per-activity time zones for travel. Reimport with a different zone if needed. English month-name dates and ISO timestamps are supported; invalid IDs/dates are skipped with a report, not guessed.
+
+## Cards and sharing
+
+The deck includes running/cycling summaries, longest run/ride/activity, biggest climb, consistency, peak month, training rhythm, route collage, strength summaries, largest lifting session, heaviest set, and a final scorecard. Cards appear only when their supporting data exists.
+
+- Larger Ember statistics and supporting values with smaller headlines.
+- Headline editing, card selection/order, metric/imperial units, and sharing preferences.
+- Complete previews in Chromium and Firefox, plus a larger viewer fitted to the screen.
+- Individual **1080 × 1920 PNG** downloads and selected-card ZIP export, rendered locally in your browser.
+- Bundled fonts, no external map service, and no cloud upload.
+- Delete the imported library from the import dialog. Your original ZIP is unaffected.
 
 ## Strength data from descriptions
 
-No Hevy API connection is required. The app fetches detailed descriptions for `WeightTraining` and `Workout` activities, then conservatively parses explicit entries such as:
+The `Activity Description` column is preserved, including multiline Hevy-synced text. No Hevy connection is needed. The parser recognizes explicit entries such as:
 
 ```text
 Bench Press (Barbell)
@@ -48,35 +62,32 @@ Squat
 3 sets x 100 lb x 10
 ```
 
-Volume is recorded load × reps. Unsupported text, bodyweight and assisted movements are excluded. Dumbbell load follows the logged value and is not doubled automatically. These cards summarize **parsed descriptions**, not verified lifetime records or comprehensive strength performance. An actual Hevy-synced description should be checked before relying on your totals; format variants can be added with fixtures and tests. Descriptions missing from Strava cannot be reconstructed.
+Volume is recorded load × reps. Unsupported text, bodyweight and assisted movements are excluded. Dumbbell load follows the logged value and is not doubled automatically. These cards summarize **parsed descriptions**, not verified lifetime records. Check an actual synced description against your results; format variants can be added with sanitized fixtures and tests. Missing descriptions cannot be reconstructed.
 
-## Definitions and limits
+## Definitions and privacy
 
-- A year follows each activity's local start date. Current-year cards represent the year so far.
-- Running includes run, trail run, and virtual run. Cycling includes ride, gravel, mountain bike, and virtual ride. E-bike activities remain in overall totals but are excluded from cycling records.
-- Longest run/ride uses distance. Longest activity uses elapsed time. Training hours and monthly comparisons use moving time.
-- Active-day streaks count distinct consecutive local dates, not sessions.
-- Routes use Strava summary polylines, without background map tiles. Trimming removes points within 300m of both endpoints, including later passes through those areas. It is a sharing aid, not a guarantee of location anonymity; hide routes when needed.
-- Missing route data receives a fallback design. Missing strength entries produce no strength cards.
-- Refresh re-reads annual summaries; cached detailed descriptions are retained. To pick up edited descriptions or remove deleted activities from cache, delete local data and reconnect. This initial release does not reconcile provider deletions automatically.
-- A partial import is labelled in the interface. Resume to complete it before exporting final totals.
-- The app binds to loopback and is designed for one user on a trusted local computer, not public hosting. Tokens are stored in a local SQLite file protected by filesystem permissions, not encrypted at rest. `.data/` and `.env*` are ignored by Git.
+- Running includes run, trail run, and virtual run. Cycling includes ride, gravel, mountain bike, and virtual ride. E-bike activities are included in overall totals but excluded from cycling records.
+- Longest run/ride uses distance. Longest activity uses elapsed time. Training hours and monthly comparisons use moving time. Missing moving time contributes zero and is reported; elapsed time is not silently substituted.
+- Active-day streaks count distinct consecutive dates in the selected import time zone.
+- Routes are simplified to at most 1,800 points. Optional trimming removes all points within 300m of either endpoint, including later passes. It is a sharing aid, not a guarantee of location anonymity; hide routes when needed.
+- The server binds to loopback for one user on a trusted local computer. The mobile layout is responsive, but accessing a computer's localhost from a separate physical phone requires additional hosting/network setup.
+- Local activity data is protected by filesystem permissions, not encrypted at rest. `.data/`, ZIPs, CSVs, FIT/GPX/TCX files, and `.env*` are excluded from Git. Never commit personal exports.
+- The former API connection endpoints and credential form have been removed. A successful archive import removes old API settings from the local database. No subscription is needed for this workflow.
 
 ## Architecture
 
 ```text
-Next.js browser studio
-  ├── Shared React/SVG card renderer → local PNG / ZIP export
-  ├── Pure statistics + strength description parser
-  └── Local API routes
-        ├── Strava OAuth and refresh
-        ├── Resumable paginated sync
-        └── SQLite activity / token cache
+Browser: local ZIP / CSV file picker + import progress
+  └── Local import endpoint
+        ├── Stream to temporary private file
+        ├── Read activities.csv and referenced GPX / TCX / FIT files
+        ├── Normalize units, dates, descriptions and routes
+        └── Atomic SQLite library replacement + import report
+              └── Pure statistics engine
+                    └── Shared React/SVG cards → local PNG / ZIP export
 ```
 
-`lib/stats.ts` computes card content independently of rendering. `lib/strength.ts` parses descriptions. `lib/route.ts` handles polylines and trimming. `app/components/Card.tsx` renders fixed-size cards. `app/components/Studio.tsx` provides the editor and export workflow.
-
-Fonts are bundled, and no external map service is used. After importing data, previews and exports work without contacting Strava. Syncing and authorization require internet access.
+`lib/archive-csv.ts` normalizes CSV data. `lib/archive-routes.ts` reads routes. `lib/archive.ts` matches ZIP entries and creates the import report. `lib/stats.ts` computes card content independently of rendering. `lib/strength.ts` parses descriptions. `app/components/Card.tsx` renders fixed-size cards and `CardPreview.tsx` fits them to the viewport.
 
 ## Development
 
@@ -87,15 +98,17 @@ npm run build
 npm start
 ```
 
-Optional browser checks:
+Browser checks use synthetic archives in an isolated library:
 
 ```sh
 npx playwright install chromium firefox
 npm run build
 WRAPPED_DATA_DIR=/tmp/wrapped-browser-tests npm start
-# In another terminal (the credentials test writes fictional values to this isolated cache):
+# In another terminal:
 WRAPPED_TEST_ISOLATED=1 npx playwright test
 ```
+
+For a different test port, pass `-- --port 3001` to `npm start` and set `PLAYWRIGHT_BASE_URL=http://localhost:3001` when running Playwright. Never run import integration tests against your personal library.
 
 ## Docker
 
@@ -103,7 +116,7 @@ WRAPPED_TEST_ISOLATED=1 npx playwright test
 docker compose up --build
 ```
 
-Open http://localhost:3000. Configure credentials through **Connect Strava**; no environment file is required. The named volume retains local activity data. Deleting the volume deletes cached data and tokens.
+Open http://localhost:3000 and import your ZIP in the app. No environment file is needed. A named volume retains imported data; deleting the volume deletes the library.
 
 ## Contributing
 

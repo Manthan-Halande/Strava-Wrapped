@@ -52,3 +52,26 @@ export function getActivities(year: number): Activity[] {
 export function clearData() {
   database().exec("DELETE FROM activities; DELETE FROM settings;");
 }
+
+export function replaceArchive(
+  activities: Activity[],
+  info: import("./types").ArchiveInfo,
+) {
+  const store = database();
+  store.transaction(() => {
+    store.exec("DELETE FROM activities; DELETE FROM settings;");
+    const insert = store.prepare(
+      "INSERT OR REPLACE INTO activities (id,year,data) VALUES (?,?,?)",
+    );
+    for (const activity of activities)
+      insert.run(
+        activity.id,
+        Number(activity.start_date_local.slice(0, 4)),
+        JSON.stringify(activity),
+      );
+    setSetting("archive", info);
+  })();
+}
+export function dataDirectory() {
+  return process.env.WRAPPED_DATA_DIR || join(process.cwd(), ".data");
+}

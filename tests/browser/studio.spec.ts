@@ -1,4 +1,10 @@
 import { test, expect } from "@playwright/test";
+import { zipFixture, csvFixture } from "../archive-fixtures";
+test.beforeEach(async ({ page }) => {
+  await page.route("**/api/status", (route) =>
+    route.fulfill({ json: { archive: null } }),
+  );
+});
 test("demo cards, editing, privacy, filtering and full-resolution export", async ({
   page,
 }) => {
@@ -93,7 +99,7 @@ test("demo cards, editing, privacy, filtering and full-resolution export", async
 test("connection guide and local API validation", async ({ page, request }) => {
   await page.goto("/");
   await page
-    .getByRole("button", { name: "Connect Strava", exact: true })
+    .getByRole("button", { name: "Import Strava archive", exact: true })
     .click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.keyboard.press("Escape");
@@ -103,8 +109,8 @@ test("connection guide and local API validation", async ({ page, request }) => {
   const data = await status.json();
   expect(data).not.toHaveProperty("access_token");
   expect((await request.get("/api/activities?year=abc")).status()).toBe(400);
-  const sync = await request.post("/api/sync", {
-    data: { year: 2025 },
+  const sync = await request.post("/api/import", {
+    data: "not-a-zip",
     headers: { origin: "https://example.com" },
   });
   expect(sync.status()).toBe(400);
@@ -150,67 +156,76 @@ test("selection and order persist; selected deck exports as a ZIP", async ({
   expect(files[0]).toBe("01-running.png");
 });
 
-test("credentials form saves locally without exposing secrets and preserves the OAuth hostname", async ({
+test("archive picker imports ZIP summaries, descriptions and routes with no API connection", async ({
   page,
   request,
 }) => {
-  // Run against a server with an isolated WRAPPED_DATA_DIR; never replace real user credentials.
   test.skip(
     !process.env.WRAPPED_TEST_ISOLATED,
     "Requires an isolated data directory",
   );
-  const secret = "testsecret01234567890123456789012345678901";
+  await page.unroute("**/api/status");
+  const remote: string[] = [];
+  page.on("request", (request) => {
+    if (new URL(request.url()).hostname.endsWith("strava.com"))
+      remote.push(request.url());
+  });
   await page.goto("/");
+  await page.locator(".connection-button").click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).not.toContainText("Client secret");
+  await expect(dialog).not.toContainText(".env");
+  await page.getByLabel("Name on your cards").fill("Test Athlete");
+  await page.getByLabel("Time zone for your year").selectOption("UTC");
   await page
-    .getByRole("button", { name: "Connect Strava", exact: true })
+    .getByLabel("Strava archive file")
+    .setInputFiles({
+      name: "strava-export.zip",
+      mimeType: "application/zip",
+      buffer: await zipFixture(),
+    });
+  await dialog
+    .getByRole("button", { name: "Import archive", exact: true })
     .click();
-  await expect(page.getByRole("dialog")).not.toContainText(".env");
-  await expect(page.getByLabel("Client ID", { exact: true })).toBeVisible();
-  await expect(
-    page.getByLabel("Client secret", { exact: true }),
-  ).toHaveAttribute("type", "password");
-  const rejected = await request.post("/api/config", {
-    data: { clientId: "123456", secret },
-    headers: { origin: "https://example.com" },
+  await expect(dialog).not.toBeVisible({ timeout: 30000 });
+  await expect(page.locator(".profile")).toContainText("Test Athlete");
+  await expect(page.locator("#year")).toHaveValue("2025");
+  await expect(page.locator(".data-banner")).toContainText("5 activities");
+  await expect(page.locator(".archive-notes")).toBeVisible();
+  await page.getByRole("button", { name: "Strength", exact: true }).click();
+  await expect(page.locator(".card-tile")).toHaveCount(3);
+  const response = await request.get("/api/activities?year=2025");
+  const library = await response.json();
+  expect(library.activities).toHaveLength(5);
+  expect(library.archive.routeCount).toBe(3);
+  expect(
+    library.activities.find((a: { id: number }) => a.id === 103).description,
+  ).toContain("80 kg x 8");
+  await page.reload();
+  await expect(page.locator(".profile")).toContainText("Test Athlete");
+  const bad = await request.post("/api/import", {
+    headers: { "x-archive-name": "bad.zip" },
+    data: "not-a-zip",
   });
-  expect(rejected.status()).toBe(400);
-  const invalid = await request.post("/api/config", {
-    data: { clientId: "wrong", secret: "short" },
+  expect(bad.status()).toBe(400);
+  expect(
+    (await (await request.get("/api/activities?year=2025")).json()).activities,
+  ).toHaveLength(5);
+  const repeated = await request.post("/api/import", {
+    headers: { "x-archive-name": "strava-export.zip", "x-time-zone": "UTC" },
+    data: await zipFixture(),
   });
-  expect(invalid.status()).toBe(400);
-  await page.getByLabel("Client ID", { exact: true }).fill("123456");
-  await page.getByLabel("Client secret", { exact: true }).fill(secret);
-  // Intercept only navigation to avoid contacting Strava during the test.
-  await page.route("**/api/auth/connect", (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: "text/html",
-      body: "Saved credentials; OAuth navigation reached.",
-    }),
-  );
-  await page
-    .getByRole("button", { name: "Save & connect Strava", exact: true })
-    .click();
-  await expect(page).toHaveURL(/api\/auth\/connect/);
-  const status = await request.get("/api/status");
-  const text = await status.text();
-  expect(text).not.toContain(secret);
-  expect(text).not.toContain("clientId");
-  expect(JSON.parse(text).configured).toBe(true);
-  for (const host of ["localhost", "127.0.0.1"]) {
-    const response = await request.get(
-      `http://${host}:${new URL(process.env.PLAYWRIGHT_BASE_URL || "http://localhost:3000").port}/api/auth/connect`,
-      {
-        maxRedirects: 0,
-      },
-    );
-    expect(response.status()).toBe(307);
-    const target = new URL(response.headers().location);
-    expect(target.hostname).toBe("www.strava.com");
-    expect(target.searchParams.get("client_id")).toBe("123456");
-    expect(target.searchParams.get("redirect_uri")).toBe(
-      `http://${host}:${new URL(process.env.PLAYWRIGHT_BASE_URL || "http://localhost:3000").port}/api/auth/callback`,
-    );
-    expect(target.searchParams.get("state")).toBeTruthy();
-  }
+  expect(repeated.ok()).toBe(true);
+  expect((await repeated.json()).archive.activityCount).toBe(5);
+  const csv = await request.post("/api/import", {
+    headers: { "x-archive-name": "activities.csv", "x-time-zone": "UTC" },
+    data: csvFixture(),
+  });
+  expect(csv.ok()).toBe(true);
+  const result = await csv.json();
+  expect(result.archive.routeCount).toBe(0);
+  expect(
+    result.archive.warnings.some((w: string) => w.includes("CSV-only")),
+  ).toBe(true);
+  expect(remote).toEqual([]);
 });

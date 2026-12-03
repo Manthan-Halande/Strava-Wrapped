@@ -70,3 +70,26 @@ function project(points: [number, number][], visible?: boolean[]) {
     })
     .join(" ");
 }
+
+export function encodePolyline(points: [number, number][]): string {
+  let lat = 0,
+    lng = 0,
+    out = "";
+  const encode = (delta: number) => {
+    let value = delta < 0 ? ~(delta << 1) : delta << 1,
+      text = "";
+    while (value >= 32) {
+      text += String.fromCharCode((32 | (value & 31)) + 63);
+      value >>= 5;
+    }
+    return text + String.fromCharCode(value + 63);
+  };
+  for (const [a, b] of points) {
+    const nextLat = Math.round(a * 1e5),
+      nextLng = Math.round(b * 1e5);
+    out += encode(nextLat - lat) + encode(nextLng - lng);
+    lat = nextLat;
+    lng = nextLng;
+  }
+  return out;
+}

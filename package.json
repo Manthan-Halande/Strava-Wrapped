@@ -10,24 +10,29 @@
     "test": "tsx --test tests/*.test.ts"
   },
   "dependencies": {
+    "@fontsource/barlow-condensed": "latest",
+    "@fontsource/dm-sans": "latest",
+    "better-sqlite3": "latest",
+    "csv-parse": "^7.0.3",
+    "fast-xml-parser": "^5.12.1",
+    "fit-file-parser": "^6.2.10",
+    "html-to-image": "latest",
+    "jszip": "latest",
+    "lucide-react": "latest",
     "next": "latest",
     "react": "latest",
     "react-dom": "latest",
-    "better-sqlite3": "latest",
-    "lucide-react": "latest",
-    "jszip": "latest",
-    "html-to-image": "latest",
-    "@fontsource/barlow-condensed": "latest",
-    "@fontsource/dm-sans": "latest"
+    "unzipper": "^0.12.5"
   },
   "devDependencies": {
-    "typescript": "latest",
+    "@playwright/test": "latest",
+    "@types/better-sqlite3": "latest",
     "@types/node": "latest",
     "@types/react": "latest",
     "@types/react-dom": "latest",
-    "@types/better-sqlite3": "latest",
+    "@types/unzipper": "^0.10.11",
     "tsx": "latest",
-    "@playwright/test": "latest"
+    "typescript": "latest"
   },
   "engines": {
     "node": ">=22.16.0"

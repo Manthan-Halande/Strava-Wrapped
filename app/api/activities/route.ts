@@ -6,7 +6,7 @@ export function GET(request: NextRequest) {
   try {
     const year = validYear(request.nextUrl.searchParams.get("year"));
     return NextResponse.json(
-      { activities: getActivities(year), sync: getSetting(`sync:${year}`) },
+      { activities: getActivities(year), archive: getSetting("archive") },
       { headers: { "Cache-Control": "no-store" } },
     );
   } catch (error) {
