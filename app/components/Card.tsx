@@ -32,7 +32,7 @@ export default function Card({
       <div className="card-grain" />
       <header className="card-header">
         <span className="card-brand">
-          <Pulse size={26} strokeWidth={2.5} /> YEAR IN MOTION
+          <Pulse size={26} strokeWidth={2.5} /> YOUR GRIND MODE
         </span>
         <span>
           {year}

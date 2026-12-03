@@ -1,19 +1,41 @@
-# Year in Motion
+# Your Grind Mode
 
 Your training, wrapped. A local, open-source studio that turns a Strava account archive into Ember-themed Instagram story cards. **No subscription, API application, or credentials required.**
 
-## Run locally
+## Start here — no coding required
 
-Requires **Node.js 22.16+** and npm. Check `node --version` first; Node 12 cannot run this app. On Linux, native SQLite installation may need Python 3, make, and a C++ compiler if no prebuilt binary is available.
+Read the [step-by-step PC and phone guide](START_HERE.md). It explains app installation, Strava's free download, where to find the ZIP, how to import it, and how to save your story images.
+
+1. Install [Node.js LTS](https://nodejs.org/en/download), version **22.16 or newer**.
+2. Use **Code → Download ZIP** on this repository, then extract the **app ZIP** into a folder.
+3. Open the launcher for your computer:
+
+| Computer | Start file                                              |
+| -------- | ------------------------------------------------------- |
+| Windows  | `Start Grind Mode.cmd`                                  |
+| macOS    | `Start Grind Mode.command`                              |
+| Linux    | Run `sh "Start Grind Mode.sh"` from the project folder. |
+
+Choose **1** for this computer or **2** for computer + phone. The launcher installs dependencies on the first run, prepares the app, and opens the browser. Keep its terminal window open. If a Mac/Linux launcher cannot be opened, use the Linux shell command from the extracted folder.
+
+For existing terminal users:
 
 ```sh
-git clone https://github.com/Manthan-Halande/Strava-Wrapped.git
 cd Strava-Wrapped
-npm ci
-npm run dev
+npm start       # prepares and opens the production app
+npm run phone   # adds paired same-Wi-Fi phone access
+npm run dev     # developer mode, PC only
 ```
 
-Open http://localhost:3000. Demo mode works immediately with fictional data.
+## Phones and PCs
+
+| Use                            | How it works                                                                                                            |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------- |
+| PC / Mac / Linux               | The app runs locally on that computer and opens in its browser.                                                         |
+| Phone                          | Start Phone mode on the computer, connect both devices to the same trusted Wi-Fi, then scan the QR in **Help & phone**. |
+| Phone with no computer running | Not supported by this local release. It is not a hosted website or native phone app.                                    |
+
+In Phone mode, library pages and APIs require a paired device. Links change when Phone mode restarts. Pair only your own devices: all paired devices share one imported activity library and can replace/delete it. Draft cards and preferences remain separate in each browser. HTTP Wi-Fi traffic is not encrypted; use trusted home Wi-Fi and do not expose this single-user server to the public internet.
 
 ## Import your Strava archive
 
@@ -51,7 +73,7 @@ The route collage selects up to **20 longer, distinct routes**, prefers larger r
 
 ### Custom cards
 
-Select **Create custom card**, choose an activity spotlight, sport summary, or top-five activity list, then choose a sport and metric (distance, moving/elapsed time, elevation, or session count for summaries). Search activities by name or date and optionally add a headline. Custom cards use the imported data, follow unit/privacy settings, and export like other cards. A small six-card limit keeps the builder focused.
+Select **Create custom card**, choose an activity spotlight, sport summary, or top-five activity list, then choose a sport and metric (distance, moving/elapsed time, elevation, or session count for summaries). Search activities by name or date and optionally add a headline. Custom cards use the imported data, follow unit/privacy settings, and export like other cards. There is no app-imposed custom-card limit; you can also make multiple headline versions from the same data. Browser storage and device memory still apply.
 
 Definitions are saved in browser localStorage separately for each year and for demo/imported data. Deleting a custom card removes its definition, ordering entry, visibility preference, and headline. Reimporting data regenerates custom cards against the current library; missing activities do not create invented cards.
 
@@ -82,9 +104,9 @@ Volume is recorded load × reps. Unsupported text, bodyweight and assisted movem
 - Longest run/ride uses distance. Longest activity uses elapsed time. Training hours and monthly comparisons use moving time. Missing moving time contributes zero and is reported; elapsed time is not silently substituted.
 - Active-day streaks count distinct consecutive dates in the selected import time zone.
 - Routes are simplified to at most 1,800 points. Optional trimming removes all points within 300m of either endpoint, including later passes. It is a sharing aid, not a guarantee of location anonymity; hide routes when needed.
-- The server binds to loopback for one user on a trusted local computer. The mobile layout is responsive, but accessing a computer's localhost from a separate physical phone requires additional hosting/network setup.
+- PC-only mode binds to loopback. Phone mode binds to the local network and requires pairing for the studio and data APIs. Only explicitly enabled local addresses are accepted.
 - Local activity data is protected by filesystem permissions, not encrypted at rest. `.data/`, ZIPs, CSVs, FIT/GPX/TCX files, and `.env*` are excluded from Git. Never commit personal exports.
-- The former API connection endpoints and credential form have been removed. A successful archive import removes old API settings from the local database. No subscription is needed for this workflow.
+- The former Strava API connection endpoints and credential form have been removed. A successful archive import removes old API settings from the local database. No subscription is needed for this workflow.
 
 ## Architecture
 
@@ -99,7 +121,7 @@ Browser: local ZIP / CSV file picker + import progress
                     └── Shared React/SVG cards → local PNG / ZIP export
 ```
 
-`lib/archive-csv.ts` normalizes CSV data. `lib/archive-routes.ts` reads routes. `lib/archive.ts` matches ZIP entries and creates the import report. `lib/stats.ts` computes card content independently of rendering. `lib/strength.ts` parses descriptions. `app/components/Card.tsx` renders fixed-size cards and `CardPreview.tsx` fits them to the viewport.
+`scripts/launch.cjs` checks Node, prepares dependencies, and starts PC/Phone mode. `proxy.ts` protects Phone mode with a pairing cookie. `lib/archive-csv.ts` normalizes CSV data. `lib/archive-routes.ts` reads routes. `lib/archive.ts` matches ZIP entries and creates the import report. `lib/stats.ts` computes card content independently of rendering. `lib/strength.ts` parses descriptions. `app/components/Card.tsx` renders fixed-size cards and `CardPreview.tsx` fits them to the viewport.
 
 ## Development
 
@@ -107,7 +129,7 @@ Browser: local ZIP / CSV file picker + import progress
 npm test
 npm run typecheck
 npm run build
-npm start
+GRIND_NO_OPEN=1 npm start
 ```
 
 Browser checks use synthetic archives in an isolated library:
@@ -115,7 +137,7 @@ Browser checks use synthetic archives in an isolated library:
 ```sh
 npx playwright install chromium firefox
 npm run build
-WRAPPED_DATA_DIR=/tmp/wrapped-browser-tests npm start
+GRIND_NO_OPEN=1 WRAPPED_DATA_DIR=/tmp/wrapped-browser-tests npm start
 # In another terminal:
 WRAPPED_TEST_ISOLATED=1 npx playwright test
 ```
@@ -133,3 +155,7 @@ Open http://localhost:3000 and import your ZIP in the app. No environment file i
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md). MIT licensed. This independent project is compatible with Strava and is not endorsed by Strava or Spotify.
+
+## Release validation
+
+Node 22.16+ runtime checks, CSV/ZIP/GPX/TCX/FIT imports, record selection, unlimited custom-card persistence, PNG/ZIP export, and Chromium/Firefox desktop/mobile-sized flows have automated coverage. Paired Phone mode has a separate integration suite in `tests/phone/` using synthetic credentials and a separate data directory. Physical phones and native Windows/macOS launcher interaction require on-device verification. Docker is an optional PC-only packaging path; it is not the QR Phone mode launcher.

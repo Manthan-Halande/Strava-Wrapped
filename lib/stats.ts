@@ -46,7 +46,7 @@ export function buildCards(
     {
       id: "intro",
       kind: "intro",
-      eyebrow: "YOUR YEAR IN MOTION",
+      eyebrow: "YOUR GRIND MODE",
       title: "You made\nit happen.",
       value: num(days.length),
       unit: "active days",
@@ -132,13 +132,11 @@ export function buildCards(
       value: String(sports.length),
       unit: "sports this year",
       subtitle: "Ranked by activity count. Ties use moving time.",
-      rankings: sports
-        .slice(0, 5)
-        .map((s) => ({
-          label: s.label,
-          value: `${s.count} activities`,
-          detail: `${Math.round((s.count / activities.length) * 100)}% of your year · ${duration(s.time)}`,
-        })),
+      rankings: sports.slice(0, 5).map((s) => ({
+        label: s.label,
+        value: `${s.count} activities`,
+        detail: `${Math.round((s.count / activities.length) * 100)}% of your year · ${duration(s.time)}`,
+      })),
       stats: [],
     },
   );

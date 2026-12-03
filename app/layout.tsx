@@ -7,9 +7,11 @@ import "@fontsource/barlow-condensed/600.css";
 import "@fontsource/barlow-condensed/700.css";
 import "./globals.css";
 export const metadata: Metadata = {
-  title: "Year in Motion — Your training, wrapped.",
+  title: "Your Grind Mode — Your training, wrapped.",
+  icons: { icon: "/favicon.svg" },
+  applicationName: "Your Grind Mode",
   description:
-    "Turn your Strava year into a collection worth sharing. A local, open-source story studio.",
+    "Turn your Strava year into a collection worth sharing. A local, open-source studio for your yearly grind.",
 };
 export default function RootLayout({
   children,

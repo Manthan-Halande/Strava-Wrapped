@@ -23,6 +23,7 @@ import {
   CheckCheck,
   ExternalLink,
   Maximize2,
+  HelpCircle,
 } from "lucide-react";
 import { buildCards } from "@/lib/stats";
 import { buildCustomCard } from "@/lib/card-data";
@@ -37,6 +38,7 @@ import type {
 } from "@/lib/types";
 import Card from "./Card";
 import CardPreview from "./CardPreview";
+import HelpGuide from "./HelpGuide";
 const defaultPrefs: Preferences = {
   units: "metric",
   hideName: false,
@@ -72,6 +74,7 @@ export default function Studio() {
     [importError, setImportError] = useState("");
   const [customCards, setCustomCards] = useState<CustomCardDefinition[]>([]);
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
   const embeddedFonts = useRef<string | undefined>(undefined);
   const exportRef = useRef<HTMLDivElement>(null),
     [exportCard, setExportCard] = useState<StoryCard | null>(null);
@@ -165,9 +168,7 @@ export default function Studio() {
       setHidden(saved.hidden || []);
       setOrder(saved.order || []);
       setHeadlines(saved.headlines || {});
-      setCustomCards(
-        Array.isArray(saved.customCards) ? saved.customCards.slice(0, 6) : [],
-      );
+      setCustomCards(Array.isArray(saved.customCards) ? saved.customCards : []);
     } catch {}
   }, [ready, demo, year]);
   useEffect(() => {
@@ -205,26 +206,12 @@ export default function Studio() {
     if (next.customCards) setCustomCards(next.customCards);
   }
   function createCustomCard(definition: CustomCardDefinition) {
-    if (customCards.length >= 6) return;
     if (
       !buildCustomCard(definition, source, year, prefs.units === "imperial")
     ) {
       setMessage(
         "No activities have a positive value for that ranking. Choose another metric.",
       );
-      return;
-    }
-    const duplicate = customCards.find(
-      (c) =>
-        c.template === definition.template &&
-        c.activityId === definition.activityId &&
-        c.sport === definition.sport &&
-        c.metric === definition.metric,
-    );
-    if (duplicate) {
-      setActive(duplicate.id);
-      setFilter("Custom");
-      setMessage("That custom card is already in your deck.");
       return;
     }
     saveDeck({ customCards: [...customCards, definition] });
@@ -394,9 +381,13 @@ export default function Studio() {
         }
         download(
           await zip.generateAsync({ type: "blob" }),
-          `year-in-motion-${year}.zip`,
+          `your-grind-mode-${year}.zip`,
         );
-      } else download(await renderPng(selected), `${year}-${selected.id}.png`);
+      } else
+        download(
+          await renderPng(selected),
+          `your-grind-mode-${year}-${selected.id}.png`,
+        );
       setMessage("Export ready. Your story is yours to share.");
     } catch (e) {
       setError("Export failed: " + (e as Error).message);
@@ -411,18 +402,23 @@ export default function Studio() {
     return () => clearTimeout(timer);
   }, [message]);
   useEffect(() => {
-    if (!modal && !previewOpen) return;
+    if (!modal && !previewOpen && !helpOpen) return;
     const previous = document.activeElement as HTMLElement;
     const panel = document.querySelector(
-      modal ? ".setup-modal" : ".preview-dialog",
+      helpOpen ? ".help-modal" : modal ? ".setup-modal" : ".preview-dialog",
     ) as HTMLElement;
     const focusable = () =>
-      Array.from(panel.querySelectorAll<HTMLElement>("button,a[href],input"));
+      Array.from(
+        panel.querySelectorAll<HTMLElement>(
+          "button,a[href],input,select,textarea,summary",
+        ),
+      );
     focusable()[0]?.focus();
     const handler = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         setModal(false);
         setPreviewOpen(false);
+        setHelpOpen(false);
       }
       if (e.key === "Tab") {
         const els = focusable(),
@@ -442,7 +438,7 @@ export default function Studio() {
       document.removeEventListener("keydown", handler);
       previous?.focus();
     };
-  }, [modal, previewOpen]);
+  }, [modal, previewOpen, helpOpen]);
   const cardProps = { year, name: athleteName, prefs, total: cards.length };
   return (
     <div className="app-shell">
@@ -452,10 +448,10 @@ export default function Studio() {
             <Pulse size={24} />
           </span>
           <span>
-            YEAR IN
+            YOUR GRIND
             <br />
             <b>
-              MOTION<span className="brand-dot">.</span>
+              MODE<span className="brand-dot">.</span>
             </b>
           </span>
         </a>
@@ -477,7 +473,7 @@ export default function Studio() {
           <div className="local-badge">
             <ShieldCheck size={18} />
             <div>
-              Yours. Locally.<small>Your data stays on this device.</small>
+              Yours. Locally.<small>Your archive stays on your computer.</small>
             </div>
           </div>
           <a
@@ -519,6 +515,14 @@ export default function Studio() {
             Your workspace <span>/</span> <b>Story studio</b>
           </span>
           <div className="topbar-actions">
+            <button
+              className="help-button"
+              onClick={() => setHelpOpen(true)}
+              aria-label="Help & phone"
+            >
+              <HelpCircle size={16} />
+              <span>Help & phone</span>
+            </button>
             <span className="private-label">
               <LockKeyhole size={13} /> Local & private
             </span>
@@ -539,7 +543,7 @@ export default function Studio() {
                 YOU GET OUT.
               </div>
               <h1>
-                Your year. <em>In motion.</em>
+                Your <em>Grind Mode.</em>
               </h1>
               <p>Every mile has a story. Let’s make yours worth sharing.</p>
             </div>
@@ -941,7 +945,7 @@ export default function Studio() {
           <footer className="page-footer">
             <span>Built for the joy of looking back.</span>
             <span>
-              YEAR IN MOTION <span className="brand-dot">✳</span> LOCAL. OPEN
+              YOUR GRIND MODE <span className="brand-dot">✳</span> LOCAL. OPEN
               SOURCE. YOURS.
             </span>
           </footer>
@@ -968,7 +972,7 @@ export default function Studio() {
           >
             <button
               className="modal-close"
-              aria-label="Close connection settings"
+              aria-label="Close archive import"
               onClick={() => setModal(false)}
             >
               <X />
@@ -982,8 +986,9 @@ export default function Studio() {
               Your year.
             </h2>
             <p>
-              Choose the ZIP from Strava’s download email. We read it on this
-              computer to build your cards. No API keys or paid account needed.
+              Your Strava ZIP contains the activities for your cards. Choose the
+              file from Strava’s download email—no subscription, API key, or
+              coding needed.
             </p>
             {status.archive && (
               <div className="connected-box">
@@ -1000,6 +1005,32 @@ export default function Studio() {
                 </div>
               </div>
             )}
+            <div className="import-quick-guide">
+              <b>Ready in three steps</b>
+              <ol>
+                <li>
+                  Find the ZIP downloaded from Strava’s email in{" "}
+                  <b>Downloads</b> (or <b>Files</b> on your phone).
+                </li>
+                <li>
+                  Enter your name, check your time zone, and choose that ZIP
+                  below. <b>Keep it zipped</b> so maps are included.
+                </li>
+                <li>
+                  Press <b>Import archive</b>. When it finishes, select a year
+                  and make your cards.
+                </li>
+              </ol>
+              <button
+                type="button"
+                onClick={() => {
+                  setModal(false);
+                  setHelpOpen(true);
+                }}
+              >
+                Show the full download and import guide
+              </button>
+            </div>
             <form className="archive-form" onSubmit={startImport}>
               <label htmlFor="display-name">Name on your cards</label>
               <input
@@ -1024,8 +1055,9 @@ export default function Studio() {
                 ))}
               </select>
               <p className="modal-note">
-                Archive timestamps are read as UTC and converted to this zone
-                for calendar days and yearly totals.
+                This controls which calendar day each activity belongs to. Keep
+                the suggested zone if you trained there; you can change it and
+                reimport later.
               </p>
               <label
                 className="archive-dropzone"
@@ -1100,19 +1132,32 @@ export default function Studio() {
               </button>
             </form>
             <details className="archive-help">
-              <summary>Need to download your archive?</summary>
-              <p>
-                Open{" "}
-                <a
-                  href="https://www.strava.com/account"
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  Strava account settings
-                </a>
-                , request your account download, then choose the ZIP from the
-                email here. Keep the ZIP intact so route files are included.
-              </p>
+              <summary>Need to download your archive first?</summary>
+              <ol>
+                <li>
+                  Use Strava’s <b>website</b> in your browser and sign in.
+                </li>
+                <li>
+                  Open{" "}
+                  <a
+                    href="https://www.strava.com/account"
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    account settings
+                  </a>{" "}
+                  → <b>Download your account</b> → <b>Get Started</b> →{" "}
+                  <b>Request download</b>.
+                </li>
+                <li>
+                  Wait for the email, follow its download link, and save the
+                  ZIP. It may take a few hours to arrive.
+                </li>
+                <li>
+                  Return here and select that ZIP from Downloads or Files. You
+                  do not need to install the data or edit any files.
+                </li>
+              </ol>
             </details>
             <p className="modal-note">
               Only activity summaries, descriptions, and simplified routes are
@@ -1148,6 +1193,7 @@ export default function Studio() {
           </section>
         </div>
       )}
+      {helpOpen && <HelpGuide onClose={() => setHelpOpen(false)} />}
       {previewOpen && selected && (
         <div
           className="modal-backdrop"

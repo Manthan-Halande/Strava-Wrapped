@@ -2613,3 +2613,210 @@ code {
 .card-ranking .card-rankings li > b {
   font-size: 48px;
 }
+.help-button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 10px;
+  border: 1px solid #3e4733;
+  border-radius: 6px;
+  background: #20271a;
+  color: #d1ddbf;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.help-modal {
+  max-width: 650px;
+}
+.help-modal > details {
+  margin: 22px 0;
+  border-top: 1px solid #3b452f;
+  padding-top: 18px;
+}
+.help-modal > details > summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  color: #edddc2;
+  font-weight: 600;
+  font-size: 16px;
+}
+.help-modal ol,
+.import-quick-guide ol {
+  padding-left: 22px;
+  line-height: 1.8;
+  font-size: 14px;
+  color: #b8c2a6;
+}
+.help-modal li,
+.import-quick-guide li {
+  padding-left: 3px;
+  margin-bottom: 10px;
+}
+.help-modal a {
+  color: #f7a578;
+  text-decoration: underline;
+}
+.help-modal .help-tip {
+  font-size: 12px;
+  line-height: 1.7;
+  color: #97a683;
+  margin: 14px 0;
+}
+.help-tip svg {
+  vertical-align: middle;
+  margin-right: 4px;
+}
+.phone-pairing {
+  margin-top: 14px;
+}
+.phone-pairing > p {
+  font-size: 14px;
+  line-height: 1.7;
+  color: #b7c3a2;
+}
+.phone-pairing > img {
+  display: block;
+  width: 230px;
+  height: 230px;
+  max-width: 100%;
+  margin: 18px auto;
+  border: 8px solid white;
+  border-radius: 8px;
+}
+.phone-pairing label {
+  display: block;
+  font-size: 13px;
+  color: #b7c3a2;
+  line-height: 1.7;
+}
+.phone-pairing input {
+  width: 100%;
+  font-size: 12px;
+  padding: 11px;
+  border: 1px solid #52603d;
+  border-radius: 6px;
+  background: #11160c;
+  color: #e4eddb;
+}
+.phone-pairing details a {
+  display: block;
+  font-size: 12px;
+  margin: 6px 0;
+}
+.import-quick-guide {
+  margin: 20px 0;
+  padding: 17px;
+  border: 1px solid #414e31;
+  background: #242d1c;
+  border-radius: 8px;
+}
+.import-quick-guide > b {
+  font-size: 14px;
+  color: #e0e8d2;
+}
+.import-quick-guide ol {
+  font-size: 13px;
+  margin-bottom: 12px;
+}
+.import-quick-guide button {
+  padding: 0;
+  background: none;
+  color: #f7aa7d;
+  font-size: 13px;
+  text-align: left;
+  justify-content: flex-start;
+  line-height: 1.5;
+  text-decoration: underline;
+}
+.archive-form > .primary {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  box-shadow: 0 -10px 16px #191c15cc;
+}
+.pair-page {
+  margin: 0;
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 28px 20px;
+  background:
+    radial-gradient(ellipse at top right, #4b311b55, transparent 65%), #101410;
+}
+.pair-page > section {
+  max-width: 480px;
+  width: 100%;
+  padding: 30px;
+  border: 1px solid #495139;
+  border-radius: 14px;
+  background: #191e15;
+}
+.pair-page h1 {
+  font-size: 64px;
+}
+.pair-page h1 em {
+  color: var(--ember);
+  font-style: normal;
+}
+.pair-page p {
+  font-size: 14px;
+  color: #b3bea0;
+  line-height: 1.8;
+}
+.pair-page form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 23px;
+}
+.pair-page label {
+  font-size: 14px;
+  color: #d7dfc9;
+}
+.pair-page input {
+  font-size: 16px;
+  padding: 12px;
+  border-radius: 6px;
+  border: 1px solid #51603c;
+  background: #0f150a;
+  color: #eff2e8;
+}
+@media (max-width: 720px) {
+  .topbar-actions {
+    gap: 8px;
+  }
+  .help-button {
+    padding: 9px;
+  }
+  .help-button > span {
+    display: none;
+  }
+  .breadcrumb {
+    font-size: 11px;
+    gap: 5px;
+  }
+  .help-modal {
+    padding: 25px 20px;
+  }
+  .help-modal ol {
+    font-size: 14px;
+  }
+  .pair-page > section {
+    padding: 24px;
+  }
+}
+@media (max-width: 430px) {
+  .topbar .breadcrumb {
+    display: none;
+  }
+  .topbar {
+    justify-content: flex-end;
+  }
+  .topbar-actions {
+    width: 100%;
+    justify-content: space-between;
+  }
+}

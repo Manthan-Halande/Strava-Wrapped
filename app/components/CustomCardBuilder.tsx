@@ -49,15 +49,15 @@ export default function CustomCardBuilder({
       >
         {open ? <X size={15} /> : <Plus size={15} />}{" "}
         {open ? "Close builder" : "Create custom card"}
-        <span>{count}/6</span>
+        <span>{count} custom</span>
       </button>
       {open && (
         <form
           onSubmit={(event) => {
             event.preventDefault();
-            if (count >= 6 || (template === "activity" && !chosen)) return;
+            if (template === "activity" && !chosen) return;
             onCreate({
-              id: `custom-${crypto.randomUUID()}`,
+              id: `custom-${Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, "0")).join("")}`,
               template,
               metric,
               sport,
@@ -68,7 +68,9 @@ export default function CustomCardBuilder({
             setOpen(false);
           }}
         >
-          <p>Pick from this year’s data. Six custom cards max.</p>
+          <p>
+            Pick from this year’s data. Make as many custom cards as you like.
+          </p>
           <div className="custom-fields">
             <label>
               Card type
@@ -184,10 +186,10 @@ export default function CustomCardBuilder({
           <button
             className="primary"
             type="submit"
-            disabled={count >= 6 || !candidates.length}
+            disabled={!candidates.length}
           >
             <Plus size={15} />
-            {count >= 6 ? "Six-card limit reached" : "Add to my deck"}
+            Add to my deck
           </button>
         </form>
       )}

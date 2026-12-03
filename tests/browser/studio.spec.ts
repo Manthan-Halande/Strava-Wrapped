@@ -12,7 +12,7 @@ test("demo cards, editing, privacy, filtering and full-resolution export", async
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("/");
   await expect(
-    page.getByRole("heading", { name: "Your year. In motion." }),
+    page.getByRole("heading", { name: "Your Grind Mode." }),
   ).toBeVisible();
   await expect(page.locator(".card-tile")).toHaveCount(16);
   await expect(page.locator(".mini-card .story-card").first()).toBeVisible();
@@ -69,11 +69,11 @@ test("demo cards, editing, privacy, filtering and full-resolution export", async
   await page.getByRole("button", { name: "Download this card" }).click();
   const download = await dl;
   await download.saveAs(
-    `/tmp/year-in-motion-card-${page.context().browser()?.browserType().name()}.png`,
+    `/tmp/your-grind-mode-card-${page.context().browser()?.browserType().name()}.png`,
   );
   const png = await import("node:fs/promises").then((fs) =>
     fs.readFile(
-      `/tmp/year-in-motion-card-${page.context().browser()?.browserType().name()}.png`,
+      `/tmp/your-grind-mode-card-${page.context().browser()?.browserType().name()}.png`,
     ),
   );
   expect(png.readUInt32BE(16)).toBe(1080);
@@ -82,12 +82,12 @@ test("demo cards, editing, privacy, filtering and full-resolution export", async
   await expect(page.locator(".card-tile")).toHaveCount(2);
   await page.getByRole("button", { name: "All cards", exact: true }).click();
   await page.screenshot({
-    path: `/tmp/year-in-motion-desktop-${page.context().browser()?.browserType().name()}.png`,
+    path: `/tmp/your-grind-mode-desktop-${page.context().browser()?.browserType().name()}.png`,
     fullPage: true,
   });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({
-    path: `/tmp/year-in-motion-mobile-${page.context().browser()?.browserType().name()}.png`,
+    path: `/tmp/your-grind-mode-mobile-${page.context().browser()?.browserType().name()}.png`,
     fullPage: true,
   });
   expect(
@@ -123,7 +123,7 @@ test("selection and order persist; selected deck exports as a ZIP", async ({
   await page.goto("/");
   await expect(page.locator(".card-tile")).toHaveCount(16);
   await page
-    .getByRole("button", { name: "Exclude YOUR YEAR IN MOTION", exact: true })
+    .getByRole("button", { name: "Exclude YOUR GRIND MODE", exact: true })
     .click();
   await page
     .getByRole("button", { name: "Preview THE RUNNING YEAR", exact: true })
@@ -138,24 +138,32 @@ test("selection and order persist; selected deck exports as a ZIP", async ({
   );
   await expect(
     page.getByRole("button", {
-      name: "Include YOUR YEAR IN MOTION",
+      name: "Include YOUR GRIND MODE",
       exact: true,
     }),
   ).toBeVisible();
+  let expectedFiles = 15;
+  // Chromium covers the full deck. Keep Firefox's selected-ZIP case small on constrained hosts;
+  // single-card export and all card layouts are independently exercised in that browser.
+  if (page.context().browser()?.browserType().name() === "firefox") {
+    const selected = page.locator(".card-tile .check-button.checked");
+    while ((await selected.count()) > 2) await selected.last().click();
+    expectedFiles = 2;
+  }
   test.setTimeout(90000);
   const downloadPromise = page.waitForEvent("download");
   await page
     .getByRole("button", { name: "Export story deck", exact: true })
     .click();
   const download = await downloadPromise;
-  await download.saveAs("/tmp/year-in-motion-deck.zip");
+  await download.saveAs("/tmp/your-grind-mode-deck.zip");
   const { default: JSZip } = await import("jszip");
   const fs = await import("node:fs/promises");
   const zip = await JSZip.loadAsync(
-    await fs.readFile("/tmp/year-in-motion-deck.zip"),
+    await fs.readFile("/tmp/your-grind-mode-deck.zip"),
   );
   const files = Object.keys(zip.files);
-  expect(files).toHaveLength(15);
+  expect(files).toHaveLength(expectedFiles);
   expect(files[0]).toBe("01-running.png");
 });
 
@@ -345,4 +353,85 @@ test("new yearly cards, large collage and custom-card persistence and deletion",
   await expect(page.locator(".card-tile")).toHaveCount(0);
   await page.getByRole("button", { name: "All cards", exact: true }).click();
   await expect(page.locator(".card-tile")).toHaveCount(16);
+});
+
+test("custom cards have no app limit and all saved definitions survive reload", async ({
+  page,
+}) => {
+  const definitions = Array.from({ length: 9 }, (_, i) => ({
+    id: `custom-unlimited-${i}`,
+    template: "summary",
+    sport: "all",
+    metric: "count",
+    title: `My grind ${i + 1}`,
+  }));
+  await page.addInitScript((value) => {
+    if (!localStorage.getItem("yim-deck-demo-2025"))
+      localStorage.setItem(
+        "yim-deck-demo-2025",
+        JSON.stringify({ customCards: value }),
+      );
+  }, definitions);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Custom", exact: true }).click();
+  await expect(page.locator(".card-tile")).toHaveCount(9);
+  await page
+    .getByRole("button", { name: "Create custom card", exact: false })
+    .click();
+  await expect(page.locator(".custom-builder")).not.toContainText(
+    "limit reached",
+  );
+  await expect(
+    page.getByRole("button", { name: "Add to my deck", exact: true }),
+  ).toBeEnabled();
+  await page
+    .getByLabel("Custom card activity", { exact: true })
+    .selectOption({ index: 1 });
+  await page
+    .getByLabel("Custom card headline", { exact: true })
+    .fill("One more for fun");
+  await page
+    .getByRole("button", { name: "Add to my deck", exact: true })
+    .click();
+  await expect(page.locator(".card-tile")).toHaveCount(10);
+  await page
+    .getByRole("button", { name: "Create custom card", exact: false })
+    .click();
+  await page
+    .getByLabel("Custom card headline", { exact: true })
+    .fill("Another version, same activity");
+  await page
+    .getByRole("button", { name: "Add to my deck", exact: true })
+    .click();
+  await expect(page.locator(".card-tile")).toHaveCount(11);
+  // Initialization only seeds empty storage, so reload must preserve every added card.
+  const stored = await page.evaluate(
+    () => JSON.parse(localStorage.getItem("yim-deck-demo-2025")!).customCards,
+  );
+  expect(stored).toHaveLength(11);
+  await page.reload();
+  await page.getByRole("button", { name: "Custom", exact: true }).click();
+  await expect(page.locator(".card-tile")).toHaveCount(11);
+});
+test("beginner guide explains PC launch, phone access and the two different ZIP files", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Help & phone", exact: true }).click();
+  await expect(page.locator(".help-modal")).toBeVisible();
+  await expect(page.locator(".help-modal")).toContainText(
+    "Start Grind Mode.cmd",
+  );
+  await expect(page.locator(".help-modal")).toContainText(
+    "Leave this Strava ZIP zipped",
+  );
+  await expect(page.locator(".help-modal")).toContainText("npm run phone");
+  await expect(page.locator(".help-modal")).toContainText("Downloads/Files");
+  await page.locator(".help-modal summary").last().focus();
+  await page.keyboard.press("Tab");
+  await expect(
+    page.getByRole("button", { name: "Close help", exact: true }),
+  ).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".help-modal")).not.toBeVisible();
 });

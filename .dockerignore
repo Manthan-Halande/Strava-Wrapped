@@ -6,3 +6,10 @@ node_modules
 *.tsbuildinfo
 test-results
 playwright-report
+
+*.zip
+*.csv
+*.fit
+*.gpx
+*.tcx
+*.gz
