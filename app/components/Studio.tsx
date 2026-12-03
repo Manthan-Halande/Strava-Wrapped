@@ -25,12 +25,15 @@ import {
   Maximize2,
 } from "lucide-react";
 import { buildCards } from "@/lib/stats";
+import { buildCustomCard } from "@/lib/card-data";
+import CustomCardBuilder from "./CustomCardBuilder";
 import { demoActivities } from "@/lib/demo";
 import type {
   Activity,
   Preferences,
   StoryCard,
   ArchiveInfo,
+  CustomCardDefinition,
 } from "@/lib/types";
 import Card from "./Card";
 import CardPreview from "./CardPreview";
@@ -67,7 +70,9 @@ export default function Studio() {
     [selectedFile, setSelectedFile] = useState<File | null>(null),
     [uploadProgress, setUploadProgress] = useState(0),
     [importError, setImportError] = useState("");
+  const [customCards, setCustomCards] = useState<CustomCardDefinition[]>([]);
   const [previewOpen, setPreviewOpen] = useState(false);
+  const embeddedFonts = useRef<string | undefined>(undefined);
   const exportRef = useRef<HTMLDivElement>(null),
     [exportCard, setExportCard] = useState<StoryCard | null>(null);
   const source = useMemo(
@@ -75,8 +80,15 @@ export default function Studio() {
     [demo, year, activities],
   );
   const cards = useMemo(
-    () => buildCards(source, year, prefs.units === "imperial"),
-    [source, year, prefs.units],
+    () => [
+      ...buildCards(source, year, prefs.units === "imperial"),
+      ...customCards
+        .map((def) =>
+          buildCustomCard(def, source, year, prefs.units === "imperial"),
+        )
+        .filter((card): card is StoryCard => card !== null),
+    ],
+    [source, year, prefs.units, customCards],
   );
   const sorted = useMemo(
     () =>
@@ -95,17 +107,23 @@ export default function Studio() {
     "Endurance",
     "Strength",
     "Consistency",
+    "Custom",
   ];
   const shown = sorted.filter(
     (c) =>
       filter === "All cards" ||
       (filter === "Highlights" &&
-        ["intro", "record", "final", "routes"].includes(c.kind)) ||
+        ["intro", "record", "final", "routes", "sport", "ranking"].includes(
+          c.kind,
+        )) ||
       (filter === "Endurance" &&
         ["running", "cycling", "record"].includes(c.kind)) ||
-      (filter === "Strength" && ["strength", "heaviest"].includes(c.kind)) ||
+      (filter === "Strength" &&
+        (["strength", "heaviest"].includes(c.kind) ||
+          c.achievements?.some((a) => /LIFTING|HEAVIEST/.test(a.label)))) ||
       (filter === "Consistency" &&
-        ["consistency", "month", "rhythm"].includes(c.kind)),
+        ["consistency", "month", "rhythm"].includes(c.kind)) ||
+      (filter === "Custom" && c.custom),
   );
   const athleteName = demo
     ? "Alex Morgan"
@@ -147,6 +165,9 @@ export default function Studio() {
       setHidden(saved.hidden || []);
       setOrder(saved.order || []);
       setHeadlines(saved.headlines || {});
+      setCustomCards(
+        Array.isArray(saved.customCards) ? saved.customCards.slice(0, 6) : [],
+      );
     } catch {}
   }, [ready, demo, year]);
   useEffect(() => {
@@ -171,8 +192,9 @@ export default function Studio() {
     hidden?: string[];
     order?: string[];
     headlines?: Record<string, string>;
+    customCards?: CustomCardDefinition[];
   }) {
-    const data = { hidden, order, headlines, ...next };
+    const data = { hidden, order, headlines, customCards, ...next };
     localStorage.setItem(
       `yim-deck-${demo ? "demo" : "strava"}-${year}`,
       JSON.stringify(data),
@@ -180,6 +202,45 @@ export default function Studio() {
     if (next.hidden) setHidden(next.hidden);
     if (next.order) setOrder(next.order);
     if (next.headlines) setHeadlines(next.headlines);
+    if (next.customCards) setCustomCards(next.customCards);
+  }
+  function createCustomCard(definition: CustomCardDefinition) {
+    if (customCards.length >= 6) return;
+    if (
+      !buildCustomCard(definition, source, year, prefs.units === "imperial")
+    ) {
+      setMessage(
+        "No activities have a positive value for that ranking. Choose another metric.",
+      );
+      return;
+    }
+    const duplicate = customCards.find(
+      (c) =>
+        c.template === definition.template &&
+        c.activityId === definition.activityId &&
+        c.sport === definition.sport &&
+        c.metric === definition.metric,
+    );
+    if (duplicate) {
+      setActive(duplicate.id);
+      setFilter("Custom");
+      setMessage("That custom card is already in your deck.");
+      return;
+    }
+    saveDeck({ customCards: [...customCards, definition] });
+    setActive(definition.id);
+    setFilter("Custom");
+  }
+  function deleteCustomCard(id: string) {
+    const nextHeadlines = { ...headlines };
+    delete nextHeadlines[id];
+    saveDeck({
+      customCards: customCards.filter((c) => c.id !== id),
+      hidden: hidden.filter((key) => key !== id),
+      order: order.filter((key) => key !== id),
+      headlines: nextHeadlines,
+    });
+    setActive("intro");
   }
   function toggle(id: string) {
     saveDeck({
@@ -289,14 +350,20 @@ export default function Studio() {
     setExportCard(card);
     await new Promise((r) => setTimeout(r, 150));
     await document.fonts.ready;
-    const { toBlob } = await import("html-to-image");
+    const { toBlob, getFontEmbedCSS } = await import("html-to-image");
     const node = exportRef.current?.firstElementChild as HTMLElement;
     if (!node) throw new Error("Card is not ready.");
+    if (embeddedFonts.current === undefined)
+      embeddedFonts.current = await getFontEmbedCSS(node, {
+        preferredFontFormat: "woff2",
+      });
     const blob = await toBlob(node, {
       width: 1080,
       height: 1920,
       pixelRatio: 1,
       cacheBust: false,
+      fontEmbedCSS: embeddedFonts.current,
+      preferredFontFormat: "woff2",
     });
     if (!blob) throw new Error("Could not render this card.");
     return blob;
@@ -577,6 +644,14 @@ export default function Studio() {
                   <Flame size={14} /> Ember
                 </span>
               </div>
+              <CustomCardBuilder
+                key={`${year}-${demo}`}
+                activities={source.filter((a) =>
+                  a.start_date_local.startsWith(String(year)),
+                )}
+                count={customCards.length}
+                onCreate={createCustomCard}
+              />
               <div className="filters" role="group" aria-label="Filter cards">
                 {categories.map((c) => (
                   <button
@@ -604,7 +679,7 @@ export default function Studio() {
                           {...cardProps}
                           card={card}
                           headline={headlines[card.id]}
-                          number={cards.indexOf(card) + 1}
+                          number={sorted.findIndex((c) => c.id === card.id) + 1}
                         />
                       </CardPreview>
                       <span className="preview-label">
@@ -679,7 +754,9 @@ export default function Studio() {
                         {...cardProps}
                         card={selected}
                         headline={headlines[selected.id]}
-                        number={cards.indexOf(selected) + 1}
+                        number={
+                          sorted.findIndex((c) => c.id === selected.id) + 1
+                        }
                       />
                     </CardPreview>
                   </div>
@@ -728,6 +805,22 @@ export default function Studio() {
                     View full card
                   </button>
                   <div className="editor-options">
+                    {selected.custom && (
+                      <button
+                        className="delete-custom"
+                        onClick={() => deleteCustomCard(selected.id)}
+                      >
+                        <X size={14} />
+                        Delete custom card
+                      </button>
+                    )}
+                    {!!selected.achievements?.length && (
+                      <p className="merged-record-note">
+                        {selected.achievements.length + 1} records, one
+                        activity. Related achievements are included on this
+                        card.
+                      </p>
+                    )}
                     <label className="field-label" htmlFor="headline">
                       YOUR HEADLINE <span>Optional</span>
                     </label>
@@ -1082,7 +1175,7 @@ export default function Studio() {
                 {...cardProps}
                 card={selected}
                 headline={headlines[selected.id]}
-                number={cards.indexOf(selected) + 1}
+                number={sorted.findIndex((c) => c.id === selected.id) + 1}
               />
             </CardPreview>
           </section>

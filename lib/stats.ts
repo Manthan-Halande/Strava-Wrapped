@@ -1,5 +1,12 @@
 import type { Activity, StoryCard } from "./types";
 import { parseStrength } from "./strength";
+import {
+  sportTotals,
+  spotlight,
+  rankActivities,
+  combineRecords,
+} from "./card-data";
+import { selectCollageRoutes } from "./collage";
 export const isRun = (a: Activity) =>
   ["Run", "TrailRun", "VirtualRun"].includes(a.sport_type);
 export const isRide = (a: Activity) =>
@@ -96,6 +103,75 @@ export function buildCards(
       bars,
     });
   }
+  const sports = sportTotals(activities),
+    favourite = sports[0];
+  cards.splice(
+    1,
+    0,
+    {
+      id: "most-sport",
+      kind: "sport",
+      eyebrow: "YOUR MOST-DONE SPORT",
+      title: "Your kind\nof movement.",
+      value: String(favourite.count),
+      unit: "activities",
+      subtitle: favourite.label,
+      stats: [
+        {
+          label: "SHARE OF YOUR YEAR",
+          value: `${Math.round((favourite.count / activities.length) * 100)}%`,
+        },
+        { label: "MOVING TIME", value: duration(favourite.time) },
+      ],
+    },
+    {
+      id: "top-sports",
+      kind: "ranking",
+      eyebrow: "YOUR TOP FIVE SPORTS",
+      title: "The ways\nyou moved.",
+      value: String(sports.length),
+      unit: "sports this year",
+      subtitle: "Ranked by activity count. Ties use moving time.",
+      rankings: sports
+        .slice(0, 5)
+        .map((s) => ({
+          label: s.label,
+          value: `${s.count} activities`,
+          detail: `${Math.round((s.count / activities.length) * 100)}% of your year · ${duration(s.time)}`,
+        })),
+      stats: [],
+    },
+  );
+  const first = [...activities].sort(
+    (a, b) =>
+      a.start_date_local.localeCompare(b.start_date_local) || a.id - b.id,
+  )[0];
+  cards.push({
+    ...spotlight(
+      first,
+      first.distance > 0 ? "distance" : "elapsed_time",
+      imperial,
+    ),
+    id: "first-activity",
+    eyebrow: "YOUR FIRST ACTIVITY THIS YEAR",
+    title: "This is where\nit started.",
+    stats: [
+      { label: "DATE", value: first.start_date_local.slice(0, 10) },
+      ...spotlight(first, "distance", imperial).stats.slice(0, 2),
+    ],
+  });
+  const five = rankActivities(activities, "elapsed_time", imperial);
+  cards.push({
+    id: "top-activities",
+    kind: "ranking",
+    eyebrow: "YOUR TOP FIVE ACTIVITIES",
+    title: "Five days.\nSo many stories.",
+    value: String(five.length),
+    unit: "longest activities",
+    subtitle: "Ranked by elapsed time, across all sports.",
+    rankings: five,
+    stats: [],
+  });
   const record = (
     id: string,
     arr: Activity[],
@@ -327,7 +403,8 @@ export function buildCards(
   const routes = activities.filter(
     (a) => a.map?.summary_polyline || a.map?.polyline,
   );
-  if (routes.length)
+  const collage = selectCollageRoutes(routes, 20);
+  if (collage.length)
     cards.push({
       id: "routes",
       kind: "routes",
@@ -335,10 +412,8 @@ export function buildCards(
       title: "You left\nyour mark.",
       value: String(routes.length),
       unit: "recorded routes",
-      subtitle: "A selection of the paths that made your year.",
-      routes: routes
-        .filter((_, i) => i % Math.max(1, Math.floor(routes.length / 12)) === 0)
-        .slice(0, 12),
+      subtitle: `${collage.length} longer, distinct routes from your year.`,
+      routes: collage,
       stats: [],
     });
   cards.push({
@@ -362,5 +437,5 @@ export function buildCards(
       { label: "TRAINING TIME", value: hours },
     ],
   });
-  return cards;
+  return combineRecords(cards);
 }

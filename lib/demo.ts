@@ -40,9 +40,11 @@ export function demoActivities(year: number): Activity[] {
         const t = (i / 99) * Math.PI * 2;
         return [
           18.52 +
-            Math.sin(t) * (0.014 + month * 0.0003) +
+            Math.sin(t) * (0.014 + month * 0.0003 + day * 0.00012) +
             Math.sin(t * 5) * 0.002,
-          73.85 + Math.cos(t) * 0.021 + Math.sin(t * 3) * 0.004,
+          73.85 +
+            Math.cos(t) * (0.021 + day * 0.00013) +
+            Math.sin(t * 3) * 0.004,
         ];
       });
       result.push({

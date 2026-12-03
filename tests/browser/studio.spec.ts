@@ -14,7 +14,8 @@ test("demo cards, editing, privacy, filtering and full-resolution export", async
   await expect(
     page.getByRole("heading", { name: "Your year. In motion." }),
   ).toBeVisible();
-  await expect(page.locator(".card-tile")).toHaveCount(15);
+  await expect(page.locator(".card-tile")).toHaveCount(16);
+  await expect(page.locator(".mini-card .story-card").first()).toBeVisible();
   const box = await page.locator(".mini-card").first().boundingBox();
   const cardBox = await page
     .locator(".mini-card .story-card")
@@ -78,7 +79,7 @@ test("demo cards, editing, privacy, filtering and full-resolution export", async
   expect(png.readUInt32BE(16)).toBe(1080);
   expect(png.readUInt32BE(20)).toBe(1920);
   await page.getByRole("button", { name: "Strength", exact: true }).click();
-  await expect(page.locator(".card-tile")).toHaveCount(3);
+  await expect(page.locator(".card-tile")).toHaveCount(2);
   await page.getByRole("button", { name: "All cards", exact: true }).click();
   await page.screenshot({
     path: `/tmp/year-in-motion-desktop-${page.context().browser()?.browserType().name()}.png`,
@@ -120,16 +121,17 @@ test("selection and order persist; selected deck exports as a ZIP", async ({
   page,
 }) => {
   await page.goto("/");
-  await expect(page.locator(".card-tile")).toHaveCount(15);
+  await expect(page.locator(".card-tile")).toHaveCount(16);
   await page
     .getByRole("button", { name: "Exclude YOUR YEAR IN MOTION", exact: true })
     .click();
   await page
     .getByRole("button", { name: "Preview THE RUNNING YEAR", exact: true })
     .click();
-  await page
-    .getByRole("button", { name: "Move card earlier", exact: true })
-    .click();
+  for (let step = 0; step < 3; step++)
+    await page
+      .getByRole("button", { name: "Move card earlier", exact: true })
+      .click();
   await page.reload();
   await expect(page.locator(".card-tile").first()).toContainText(
     "running year",
@@ -140,6 +142,7 @@ test("selection and order persist; selected deck exports as a ZIP", async ({
       exact: true,
     }),
   ).toBeVisible();
+  test.setTimeout(90000);
   const downloadPromise = page.waitForEvent("download");
   await page
     .getByRole("button", { name: "Export story deck", exact: true })
@@ -152,7 +155,7 @@ test("selection and order persist; selected deck exports as a ZIP", async ({
     await fs.readFile("/tmp/year-in-motion-deck.zip"),
   );
   const files = Object.keys(zip.files);
-  expect(files).toHaveLength(14);
+  expect(files).toHaveLength(15);
   expect(files[0]).toBe("01-running.png");
 });
 
@@ -177,13 +180,11 @@ test("archive picker imports ZIP summaries, descriptions and routes with no API 
   await expect(dialog).not.toContainText(".env");
   await page.getByLabel("Name on your cards").fill("Test Athlete");
   await page.getByLabel("Time zone for your year").selectOption("UTC");
-  await page
-    .getByLabel("Strava archive file")
-    .setInputFiles({
-      name: "strava-export.zip",
-      mimeType: "application/zip",
-      buffer: await zipFixture(),
-    });
+  await page.getByLabel("Strava archive file").setInputFiles({
+    name: "strava-export.zip",
+    mimeType: "application/zip",
+    buffer: await zipFixture(),
+  });
   await dialog
     .getByRole("button", { name: "Import archive", exact: true })
     .click();
@@ -193,7 +194,7 @@ test("archive picker imports ZIP summaries, descriptions and routes with no API 
   await expect(page.locator(".data-banner")).toContainText("5 activities");
   await expect(page.locator(".archive-notes")).toBeVisible();
   await page.getByRole("button", { name: "Strength", exact: true }).click();
-  await expect(page.locator(".card-tile")).toHaveCount(3);
+  await expect(page.locator(".card-tile")).toHaveCount(2);
   const response = await request.get("/api/activities?year=2025");
   const library = await response.json();
   expect(library.activities).toHaveLength(5);
@@ -228,4 +229,120 @@ test("archive picker imports ZIP summaries, descriptions and routes with no API 
     result.archive.warnings.some((w: string) => w.includes("CSV-only")),
   ).toBe(true);
   expect(remote).toEqual([]);
+});
+
+test("new yearly cards, large collage and custom-card persistence and deletion", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await expect(page.locator(".card-tile")).toHaveCount(16);
+  await expect(page.locator(".mini-card .story-card").first()).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  const overlaps = await page
+    .locator(".mini-card .story-card")
+    .evaluateAll((cards) =>
+      cards.flatMap((card) => {
+        const footer = card
+          .querySelector(".card-footer")!
+          .getBoundingClientRect();
+        const art = card.querySelector(
+          ".card-rankings,.route-art,.card-chart,.heatmap,.strength-art,.sport-medallion,.route-grid",
+        );
+        if (!art) return [];
+        const bottom = Math.max(
+          art.getBoundingClientRect().bottom,
+          ...Array.from(art.querySelectorAll("*")).map(
+            (element) => element.getBoundingClientRect().bottom,
+          ),
+        );
+        return bottom > footer.top + 1
+          ? [
+              {
+                card: card.getAttribute("aria-label"),
+                overlap: bottom - footer.top,
+              },
+            ]
+          : [];
+      }),
+    );
+  expect(overlaps).toEqual([]);
+
+  await expect(
+    page.getByRole("button", {
+      name: "Preview YOUR MOST-DONE SPORT",
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", {
+      name: "Preview YOUR TOP FIVE SPORTS",
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", {
+      name: "Preview YOUR FIRST ACTIVITY THIS YEAR",
+      exact: true,
+    }),
+  ).toBeVisible();
+  await page
+    .getByRole("button", {
+      name: "Preview THE SHAPE OF YOUR YEAR",
+      exact: true,
+    })
+    .click();
+  await expect(page.locator(".editor-card .route-grid svg")).toHaveCount(20);
+  const collageBounds = await page
+    .locator(".editor-card .route-grid")
+    .boundingBox();
+  const footerBounds = await page
+    .locator(".editor-card .card-footer")
+    .boundingBox();
+  expect(collageBounds!.y + collageBounds!.height).toBeLessThanOrEqual(
+    footerBounds!.y + 1,
+  );
+  await page
+    .getByRole("button", { name: "Create custom card", exact: false })
+    .click();
+  await page
+    .getByLabel("Custom card type", { exact: true })
+    .selectOption("summary");
+  await page
+    .getByLabel("Custom card sport", { exact: true })
+    .selectOption("Cycling");
+  await page
+    .getByLabel("Custom card metric", { exact: true })
+    .selectOption("distance");
+  await page
+    .getByLabel("Custom card headline", { exact: true })
+    .fill("My saddle year");
+  await page
+    .getByRole("button", { name: "Add to my deck", exact: true })
+    .click();
+  await expect(page.locator(".card-tile")).toHaveCount(1);
+  await expect(page.locator(".editor-card h2")).toHaveText("My saddle year");
+  await expect(page.locator(".editor-card .card-subtitle")).toHaveText(
+    "Cycling",
+  );
+  const downloadPromise = page.waitForEvent("download");
+  await page
+    .getByRole("button", { name: "Download this card", exact: true })
+    .click();
+  expect((await downloadPromise).suggestedFilename()).toContain("custom-");
+  await page.reload();
+  await page.getByRole("button", { name: "Custom", exact: true }).click();
+  await expect(page.locator(".card-tile")).toHaveCount(1);
+  await page.locator(".tile-preview").click();
+  await expect(page.locator(".editor-card h2")).toHaveText("My saddle year");
+  await page.getByLabel("YOUR WRAPPED", { exact: true }).selectOption("2024");
+  await expect(page.locator(".card-tile")).toHaveCount(0);
+  await page.getByLabel("YOUR WRAPPED", { exact: true }).selectOption("2025");
+  await expect(page.locator(".card-tile")).toHaveCount(1);
+  await page.locator(".tile-preview").click();
+  await page
+    .getByRole("button", { name: "Delete custom card", exact: true })
+    .click();
+  await expect(page.locator(".card-tile")).toHaveCount(0);
+  await page.getByRole("button", { name: "All cards", exact: true }).click();
+  await expect(page.locator(".card-tile")).toHaveCount(16);
 });

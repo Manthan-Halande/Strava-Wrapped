@@ -91,9 +91,17 @@ test("strength summaries are based on parsed sessions and units convert", () => 
     buildCards([a], 2025).find((c) => c.id === "strength")?.value,
     "500",
   );
-  assert.equal(
-    buildCards([a], 2025, true).find((c) => c.id === "heaviest")?.value,
-    "220.5",
+  const records = buildCards([a], 2025, true);
+  assert.ok(
+    records.some(
+      (c) =>
+        (c.id === "heaviest" && c.value === "220.5") ||
+        c.achievements?.some(
+          (award) =>
+            award.label === "HEAVIEST RECORDED SET" &&
+            award.value.startsWith("220.5"),
+        ),
+    ),
   );
   assert.equal(
     buildCards([a], 2025).some((c) => c.id === "longest-run"),

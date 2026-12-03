@@ -50,8 +50,10 @@ function project(points: [number, number][], visible?: boolean[]) {
   if (points.length < 2) return "";
   const cos = Math.cos((points[0][0] * Math.PI) / 180);
   const xy = points.map(([lat, lng]) => [lng * cos, -lat]);
-  const xs = xy.map((p) => p[0]),
-    ys = xy.map((p) => p[1]);
+  const bounds = visible ? xy.filter((_, i) => visible[i]) : xy;
+  if (bounds.length < 2) return "";
+  const xs = bounds.map((p) => p[0]),
+    ys = bounds.map((p) => p[1]);
   const minX = Math.min(...xs),
     minY = Math.min(...ys);
   const w = Math.max(...xs) - minX,

@@ -41,7 +41,19 @@ Archive dates without an explicit timezone are interpreted as UTC, then converte
 
 ## Cards and sharing
 
-The deck includes running/cycling summaries, longest run/ride/activity, biggest climb, consistency, peak month, training rhythm, route collage, strength summaries, largest lifting session, heaviest set, and a final scorecard. Cards appear only when their supporting data exists.
+The deck includes annual running/cycling summaries, most-done sport, top-five sports, first activity of the year, top-five activities, record spotlights, consistency, peak month, training rhythm, route collage, strength summaries, and a final scorecard. Cards appear only when their supporting data exists.
+
+When one activity wins multiple records (for example longest run and longest elapsed activity), those achievements are combined into one spotlight. The true record holder is preserved; runners-up are never presented as annual records. The first-activity card remains a separate chronological story even if that activity also wins a record.
+
+Most-done sport and top-five sports use session count; ties use moving time, then name. Running and cycling variants are grouped into their sport families, while e-bike activities stay separate. The top-five activity card ranks unique activity IDs by elapsed duration and states that basis on the card.
+
+The route collage selects up to **20 longer, distinct routes**, prefers larger recorded distances, and skips tiny or unusable outlines. Approximate forward/reverse route fingerprints reduce repeated paths. The longest selected route gets a larger featured position. If fewer routes qualify, the app uses the real available routes and states the displayed count. Trimmed artwork fits its visible points so hidden endpoints do not shrink the route into a tiny mark.
+
+### Custom cards
+
+Select **Create custom card**, choose an activity spotlight, sport summary, or top-five activity list, then choose a sport and metric (distance, moving/elapsed time, elevation, or session count for summaries). Search activities by name or date and optionally add a headline. Custom cards use the imported data, follow unit/privacy settings, and export like other cards. A small six-card limit keeps the builder focused.
+
+Definitions are saved in browser localStorage separately for each year and for demo/imported data. Deleting a custom card removes its definition, ordering entry, visibility preference, and headline. Reimporting data regenerates custom cards against the current library; missing activities do not create invented cards.
 
 - Larger Ember statistics and supporting values with smaller headlines.
 - Headline editing, card selection/order, metric/imperial units, and sharing preferences.

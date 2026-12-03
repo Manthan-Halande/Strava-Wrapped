@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 /** Scale fixed export coordinates without CSS zoom or browser-specific division. */
 export default function CardPreview({
   children,
@@ -10,7 +10,7 @@ export default function CardPreview({
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(0);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const node = ref.current;
     if (!node) return;
     const measure = () => setScale(node.clientWidth / 1080);

@@ -33,7 +33,10 @@ export type CardKind =
   | "month"
   | "rhythm"
   | "routes"
-  | "final";
+  | "final"
+  | "sport"
+  | "ranking"
+  | "custom-summary";
 export interface StoryCard {
   id: string;
   kind: CardKind;
@@ -47,6 +50,14 @@ export interface StoryCard {
   bars?: number[];
   days?: string[];
   routes?: Activity[];
+  rankings?: {
+    label: string;
+    value: string;
+    detail: string;
+    activityId?: number;
+  }[];
+  achievements?: { label: string; value: string }[];
+  custom?: boolean;
 }
 export interface Preferences {
   units: "metric" | "imperial";
@@ -68,4 +79,19 @@ export interface ArchiveInfo {
   years: number[];
   skipped: number;
   warnings: string[];
+}
+
+export type CardMetric =
+  | "distance"
+  | "moving_time"
+  | "elapsed_time"
+  | "total_elevation_gain"
+  | "count";
+export interface CustomCardDefinition {
+  id: string;
+  template: "activity" | "summary" | "top-five";
+  activityId?: number;
+  sport: string;
+  metric: CardMetric;
+  title: string;
 }

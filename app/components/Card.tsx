@@ -26,7 +26,7 @@ export default function Card({
   const displayTitle = headline || card.title;
   return (
     <article
-      className={`story-card card-${card.kind}`}
+      className={`story-card card-${card.kind}${card.achievements?.length ? " has-achievements" : ""}`}
       aria-label={card.eyebrow}
     >
       <div className="card-grain" />
@@ -102,6 +102,44 @@ export default function Card({
             </div>
           </div>
         )}
+        {card.kind === "sport" && (
+          <div className="sport-medallion" aria-hidden="true">
+            <svg viewBox="0 0 440 440">
+              <circle cx="220" cy="220" r="180" />
+              <circle
+                cx="220"
+                cy="220"
+                r="180"
+                pathLength="100"
+                strokeDasharray={`${parseInt(card.stats[0].value)} 100`}
+              />
+            </svg>
+            <strong>
+              {card.stats[0].value}
+              <span>OF YOUR YEAR</span>
+            </strong>
+          </div>
+        )}
+        {card.rankings && (
+          <ol className="card-rankings">
+            {card.rankings.map((entry, i) => (
+              <li key={entry.activityId || entry.label}>
+                <span className="rank-position">
+                  {String(i + 1).padStart(2, "0")}
+                </span>
+                <div>
+                  <strong>
+                    {prefs.hideTitles && entry.activityId
+                      ? `Activity ${i + 1}`
+                      : entry.label}
+                  </strong>
+                  <small>{entry.detail}</small>
+                </div>
+                <b>{entry.value}</b>
+              </li>
+            ))}
+          </ol>
+        )}
         {card.bars && (
           <div
             className={`card-chart ${card.kind === "rhythm" ? "hour-chart" : ""}`}
@@ -163,15 +201,24 @@ export default function Card({
           </div>
         )}
         {card.kind === "routes" && (
-          <div className="route-grid">
+          <div
+            className={`route-grid ${card.routes && card.routes.length >= 6 ? "has-hero" : ""}`}
+            style={{
+              gridTemplateRows: `repeat(${Math.ceil(((card.routes?.length || 0) + (card.routes && card.routes.length >= 6 ? 3 : 0)) / 4)},minmax(0,1fr))`,
+            }}
+          >
             {prefs.hideRoutes ? (
               <p>Routes hidden for sharing</p>
             ) : (
               card.routes?.map((a) => (
-                <svg viewBox="0 0 1000 800" key={a.id}>
+                <svg
+                  viewBox="0 0 1000 800"
+                  key={a.id}
+                  aria-label={`Route from ${a.start_date_local.slice(0, 10)}`}
+                >
                   <path
                     d={routePath(
-                      a.map?.summary_polyline || a.map?.polyline || "",
+                      a.map?.polyline || a.map?.summary_polyline || "",
                       prefs.trimRoutes,
                     )}
                   />
