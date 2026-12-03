@@ -1,1 +1,35 @@
-{"name":"year-in-motion","version":"0.1.0","private":true,"scripts":{"dev":"next dev --hostname 127.0.0.1","build":"next build","start":"next start --hostname 127.0.0.1","typecheck":"tsc --noEmit","test":"tsx --test tests/*.test.ts"},"dependencies":{"next":"latest","react":"latest","react-dom":"latest","better-sqlite3":"latest","lucide-react":"latest","jszip":"latest","html-to-image":"latest","@fontsource/barlow-condensed":"latest","@fontsource/dm-sans":"latest"},"devDependencies":{"typescript":"latest","@types/node":"latest","@types/react":"latest","@types/react-dom":"latest","@types/better-sqlite3":"latest","tsx":"latest","@playwright/test":"latest"},"engines":{"node":">=22.16.0"}}
+{
+  "name": "year-in-motion",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev --hostname 127.0.0.1",
+    "build": "next build",
+    "start": "next start --hostname 127.0.0.1",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test tests/*.test.ts"
+  },
+  "dependencies": {
+    "next": "latest",
+    "react": "latest",
+    "react-dom": "latest",
+    "better-sqlite3": "latest",
+    "lucide-react": "latest",
+    "jszip": "latest",
+    "html-to-image": "latest",
+    "@fontsource/barlow-condensed": "latest",
+    "@fontsource/dm-sans": "latest"
+  },
+  "devDependencies": {
+    "typescript": "latest",
+    "@types/node": "latest",
+    "@types/react": "latest",
+    "@types/react-dom": "latest",
+    "@types/better-sqlite3": "latest",
+    "tsx": "latest",
+    "@playwright/test": "latest"
+  },
+  "engines": {
+    "node": ">=22.16.0"
+  }
+}
